@@ -8,6 +8,7 @@ import './ThemeSection.css';
 import themeData from './themeConfig.json';
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 const SCATTER_PRESETS = [
   { x: -175, y: -110, z: -320, rot: -32, rotX: 22, rotY: -26 },
@@ -18,44 +19,96 @@ const SCATTER_PRESETS = [
   { x: 185, y: 110, z: -320, rot: 30, rotX: -30, rotY: -20 },
 ];
 
+const DEFAULT_CONSOLE_ASSETS = {
+  consoleWebp: '/handheld/console-body.webp',
+  joystickInnerWebp: '/handheld/joystick-inner.webp',
+  joystickOuterWebp: '/handheld/joystick-outer.webp',
+  actionButtonWebp: '/handheld/action-button.webp',
+};
+
+// Pixel runner sprite (matches the playable character from BE_THE_CHANGE_GAME_v2.html)
+const RUNNER_PAL = {
+  R: '#e0533d',
+  r: '#a8392b',
+  H: '#3b2a20',
+  S: '#f2c08e',
+  E: '#1e1a1c',
+  G: '#3d9bd6',
+  g: '#2b6f9e',
+  B: '#34416e',
+  K: '#231c18',
+};
+
+const RUNNER_SIDE_BODY = [
+  '..RRRRRR..',
+  '.RRRRRRRRR',
+  '.HHHrrrrrr',
+  '.HHSSSSS..',
+  '.HSSSSES..',
+  '..SSSSSS..',
+  '..GGGGG...',
+  '..GGGGGG..',
+  '..GGSGGG..',
+  '..gGGGGg..',
+  '..BBBBBB..',
+];
+
+const RUNNER_LITTER_POSITIONS = [0.14, 0.28, 0.44, 0.59, 0.74, 0.88];
+
 const ThemeSection = () => {
   const prefix = themeData.prefix || 'BE THE';
   const word = themeData.word || 'CHANGE';
   const letters = useMemo(() => word.split(''), [word]);
-  const deviceAssets = themeData.deviceAssets || {};
-  const useCustomRenders = Boolean(deviceAssets.useCustomRenders);
+
+  const consoleAssets = {
+    consoleWebp: themeData.deviceAssets?.consoleWebp || DEFAULT_CONSOLE_ASSETS.consoleWebp,
+    joystickInnerWebp:
+      themeData.deviceAssets?.joystickInnerWebp || DEFAULT_CONSOLE_ASSETS.joystickInnerWebp,
+    joystickOuterWebp:
+      themeData.deviceAssets?.joystickOuterWebp || DEFAULT_CONSOLE_ASSETS.joystickOuterWebp,
+    actionButtonWebp:
+      themeData.deviceAssets?.actionButtonWebp || DEFAULT_CONSOLE_ASSETS.actionButtonWebp,
+  };
 
   // DOM Refs
   const sectionRef = useRef(null);
   const marqueeWrapRef = useRef(null);
-  const skylineRef = useRef(null);
+  const retroFloorRef = useRef(null);
+  const cartridgeChromeRef = useRef(null);
   const fxCanvasRef = useRef(null);
   const gameCanvasRef = useRef(null);
 
-  // Single Unified Title Refs (glides seamlessly from viewport center into left column)
+  // Unified Title Refs (thin grey -> molten orange -> orange/pink/violet neon)
   const titleSlotRef = useRef(null);
   const titleMoverRef = useRef(null);
   const prefixRef = useRef(null);
   const wordPunchRef = useRef(null);
   const letterSlotRefs = useRef([]);
   const thinCopyRefs = useRef([]);
-  const heavyCopyRefs = useRef([]);
+  const orangeCopyRefs = useRef([]);
+  const neonCopyRefs = useRef([]);
   const flashRef = useRef(null);
   const shockwaveRef = useRef(null);
 
-  // Editorial Body & Handheld Refs
+  // Editorial & Handheld Refs
   const editorialBodyRef = useRef(null);
   const deviceEntranceRef = useRef(null);
   const deviceTiltRef = useRef(null);
   const playBtnRef = useRef(null);
 
-  // Scroll Progress Guide Refs (direct DOM updates, zero React re-renders)
+  // Interactive Custom Console Layer Refs
+  const consoleKnobRef = useRef(null);
+  const portraitKnobRef = useRef(null);
+  const actionHitboxRef = useRef(null);
+  const portraitActionBtnRef = useRef(null);
+
+  // Scroll Progress Guide Refs
   const scrollDockRef = useRef(null);
   const scrollPromptRef = useRef(null);
   const scrollPctRef = useRef(null);
   const scrollFillRef = useRef(null);
 
-  // Runtime Refs (read inside the single unified gsap.ticker loop)
+  // Runtime Refs
   const lenisRef = useRef(null);
   const gameEngineRef = useRef(null);
   const isInViewRef = useRef(false);
@@ -64,11 +117,21 @@ const ThemeSection = () => {
   const cleanRatioRef = useRef(0);
   const factoryFixedRef = useRef(false);
   const prevProgressRef = useRef(0);
+  const scrollProgressRef = useRef(0);
+  const scrollDirRef = useRef(1);
+  const runnerStepRef = useRef(0);
   const lockInFiredRef = useRef(false);
   const pushedHistoryRef = useRef(false);
   const burstRequestRef = useRef(false);
+  const savedScrollYRef = useRef(0);
+  const needsRefreshOnExitRef = useRef(false);
+  const mobileModeRef = useRef('none');
 
-  // 2.5D Tilt State (mouse / touch drag / opt-in gyro)
+  // Analog Joystick + Keyboard State
+  const joyDragRef = useRef({ active: false, pointerId: null, cx: 0, cy: 0, maxR: 40, mode: 'console' });
+  const keyDirRef = useRef({ up: false, down: false, left: false, right: false });
+
+  // 2.5D Tilt State
   const tiltTargetRef = useRef({ rx: -2, ry: -5 });
   const tiltCurrentRef = useRef({ rx: -2, ry: -5 });
   const dragStartRef = useRef(null);
@@ -76,17 +139,12 @@ const ThemeSection = () => {
 
   // React UI State
   const [isPlaying, setIsPlaying] = useState(false);
+  const [mobileMode, setMobileMode] = useState('none');
   const [isIgnited, setIsIgnited] = useState(false);
   const [hasPlayedOnce, setHasPlayedOnce] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [gyroEnabled, setGyroEnabled] = useState(false);
-  const [pressedBtns, setPressedBtns] = useState({
-    up: false,
-    down: false,
-    left: false,
-    right: false,
-    act: false,
-  });
+  const [actionPressed, setActionPressed] = useState(false);
   const [hud, setHud] = useState({
     trash: 0,
     totalTrash: GOAL_TRASH,
@@ -98,6 +156,7 @@ const ThemeSection = () => {
     cleanRatio: 0,
     factoryFixed: false,
     state: 'start',
+    targetKind: null,
   });
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window !== 'undefined'
@@ -106,6 +165,40 @@ const ThemeSection = () => {
   );
 
   const gameWon = hud.factoryFixed;
+
+  const setMobileModeSynced = useCallback((nextMode) => {
+    mobileModeRef.current = nextMode;
+    setMobileMode(nextMode);
+  }, []);
+
+  const applyJoystickVisual = useCallback((nx, ny) => {
+    if (consoleKnobRef.current) {
+      consoleKnobRef.current.style.transform = `translate3d(${(nx * 2.2).toFixed(2)}%, ${(
+        ny * 3.9
+      ).toFixed(2)}%, 0)`;
+    }
+    if (portraitKnobRef.current) {
+      portraitKnobRef.current.style.transform = `translate3d(${(nx * 28).toFixed(1)}px, ${(
+        ny * 28
+      ).toFixed(1)}px, 0)`;
+    }
+  }, []);
+
+  const resetControls = useCallback(() => {
+    keyDirRef.current = { up: false, down: false, left: false, right: false };
+    joyDragRef.current.active = false;
+    joyDragRef.current.pointerId = null;
+    setActionPressed(false);
+    applyJoystickVisual(0, 0);
+    const engine = gameEngineRef.current;
+    if (engine) {
+      engine.setVirtualDir('up', false);
+      engine.setVirtualDir('down', false);
+      engine.setVirtualDir('left', false);
+      engine.setVirtualDir('right', false);
+      engine.setVirtualAction(false);
+    }
+  }, [applyJoystickVisual]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -117,7 +210,7 @@ const ThemeSection = () => {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Single IntersectionObserver pauses game, particles, smoke, and tilt off-screen
+  // Pause game & particles off-screen
   useEffect(() => {
     const el = sectionRef.current;
     if (!el) return;
@@ -128,7 +221,7 @@ const ThemeSection = () => {
         isInViewRef.current = visible;
         el.classList.toggle('is-offscreen', !visible);
 
-        if (gameEngineRef.current) {
+        if (gameEngineRef.current && !isPlayingRef.current) {
           if (visible) gameEngineRef.current.resume();
           else gameEngineRef.current.pause();
         }
@@ -140,7 +233,7 @@ const ThemeSection = () => {
     return () => io.disconnect();
   }, []);
 
-  // Mount Direct-Canvas Game Engine Once (Zero iframe, Instant First Frame)
+  // Mount Direct-Canvas Game Engine Once
   useEffect(() => {
     const canvas = gameCanvasRef.current;
     if (!canvas) return;
@@ -162,10 +255,68 @@ const ThemeSection = () => {
     };
   }, []);
 
-  // Enter & Exit Play Mode (Stops/Restarts Lenis + Handles Android Back + Focus Return)
+  const launchGameplay = useCallback((usePortraitZoom) => {
+    const engine = gameEngineRef.current;
+    if (!engine) return;
+    engine.setZoomMode?.(usePortraitZoom);
+    const cur = engine.getState().state;
+    if (cur === 'start' || cur === 'lost' || cur === 'end') {
+      engine.start();
+    } else {
+      engine.resume();
+    }
+  }, []);
+
+  const chooseLandscapeMode = useCallback(async () => {
+    const isAlreadyLandscape = window.innerWidth > window.innerHeight;
+    if (isAlreadyLandscape) {
+      setMobileModeSynced('landscape');
+      launchGameplay(false);
+      return;
+    }
+
+    let locked = false;
+    try {
+      const target = sectionRef.current || document.documentElement;
+      if (target.requestFullscreen && !document.fullscreenElement) {
+        await target.requestFullscreen();
+      }
+      if (window.screen?.orientation?.lock) {
+        await window.screen.orientation.lock('landscape');
+        locked = true;
+      }
+    } catch {
+      locked = false;
+    }
+
+    if (locked || window.innerWidth > window.innerHeight) {
+      setMobileModeSynced('landscape');
+      launchGameplay(false);
+    } else {
+      gameEngineRef.current?.pause();
+      setMobileModeSynced('rotate-wait');
+    }
+  }, [launchGameplay, setMobileModeSynced]);
+
+  const choosePortraitZoomMode = useCallback(() => {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+    try {
+      window.screen?.orientation?.unlock?.();
+    } catch {
+      // Ignore
+    }
+    setMobileModeSynced('portrait-zoom');
+    launchGameplay(true);
+  }, [launchGameplay, setMobileModeSynced]);
+
   const enterPlayMode = useCallback(() => {
     if (isPlayingRef.current) return;
     isPlayingRef.current = true;
+    savedScrollYRef.current = window.scrollY || window.pageYOffset || 0;
+    needsRefreshOnExitRef.current = false;
+
     setIsPlaying(true);
     setHasPlayedOnce(true);
 
@@ -178,57 +329,111 @@ const ThemeSection = () => {
         window.history.pushState({ vidyutGameActive: true }, '');
         pushedHistoryRef.current = true;
       } catch {
-        // Ignore restricted history contexts
+        // Ignore
       }
     }
 
-    const engine = gameEngineRef.current;
-    if (engine) {
-      const cur = engine.getState().state;
-      if (cur === 'start' || cur === 'lost' || cur === 'end') {
-        engine.start();
-      } else {
-        engine.resume();
-      }
+    const isMobilePortrait =
+      (isTouchDevice || window.innerWidth <= 820) && window.innerHeight > window.innerWidth;
+
+    if (isMobilePortrait) {
+      gameEngineRef.current?.pause();
+      setMobileModeSynced('choose');
+    } else if (isTouchDevice || window.innerWidth <= 920) {
+      setMobileModeSynced('landscape');
+      launchGameplay(false);
+    } else {
+      setMobileModeSynced('none');
+      launchGameplay(false);
     }
-  }, []);
+  }, [isTouchDevice, launchGameplay, setMobileModeSynced]);
 
-  const exitPlayMode = useCallback(({ fromPopState = false } = {}) => {
-    if (!isPlayingRef.current) return;
-    isPlayingRef.current = false;
-    setIsPlaying(false);
-    setPressedBtns({ up: false, down: false, left: false, right: false, act: false });
+  const exitPlayMode = useCallback(
+    ({ fromPopState = false } = {}) => {
+      if (!isPlayingRef.current) return;
+      isPlayingRef.current = false;
+      setIsPlaying(false);
+      setMobileModeSynced('none');
+      resetControls();
 
-    document.body.style.overflow = '';
-    lenisRef.current?.start();
-    gameEngineRef.current?.pause();
-    tiltTargetRef.current = { rx: -2, ry: -5 };
-
-    if (!fromPopState && pushedHistoryRef.current) {
-      pushedHistoryRef.current = false;
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
       try {
-        window.history.back();
+        window.screen?.orientation?.unlock?.();
       } catch {
         // Ignore
       }
-    } else if (fromPopState) {
-      pushedHistoryRef.current = false;
-    }
 
-    requestAnimationFrame(() => {
-      playBtnRef.current?.focus({ preventScroll: true });
-    });
-  }, []);
+      gameEngineRef.current?.setZoomMode?.(false);
+      gameEngineRef.current?.pause();
+      document.body.style.overflow = '';
+      tiltTargetRef.current = { rx: -2, ry: -5 };
 
-  // Keyboard Controls (Strictly active during Play Mode)
+      if (!fromPopState && pushedHistoryRef.current) {
+        pushedHistoryRef.current = false;
+        try {
+          window.history.back();
+        } catch {
+          // Ignore
+        }
+      } else if (fromPopState) {
+        pushedHistoryRef.current = false;
+      }
+
+      const savedY = savedScrollYRef.current;
+      const shouldRefresh = needsRefreshOnExitRef.current;
+      needsRefreshOnExitRef.current = false;
+
+      requestAnimationFrame(() => {
+        if (shouldRefresh) {
+          ScrollTrigger.refresh();
+        }
+        window.scrollTo(0, savedY);
+        lenisRef.current?.start();
+        playBtnRef.current?.focus({ preventScroll: true });
+      });
+    },
+    [resetControls, setMobileModeSynced]
+  );
+
+  // Rotation-Safe Orientation Adaptation While Playing
   useEffect(() => {
-    const mapKeyToVisual = (k) => {
-      if (k === 'arrowup' || k === 'w') return 'up';
-      if (k === 'arrowdown' || k === 's') return 'down';
-      if (k === 'arrowleft' || k === 'a') return 'left';
-      if (k === 'arrowright' || k === 'd') return 'right';
-      if (k === ' ') return 'act';
-      return null;
+    const handleViewportOrientation = () => {
+      if (!isPlayingRef.current) return;
+      needsRefreshOnExitRef.current = true;
+
+      const isLandscape = window.innerWidth > window.innerHeight;
+      const mode = mobileModeRef.current;
+
+      if (isLandscape && (mode === 'rotate-wait' || mode === 'choose' || mode === 'portrait-zoom')) {
+        setMobileModeSynced('landscape');
+        launchGameplay(false);
+      } else if (!isLandscape && mode === 'landscape' && (isTouchDevice || window.innerWidth <= 820)) {
+        setMobileModeSynced('portrait-zoom');
+        gameEngineRef.current?.setZoomMode?.(true);
+      }
+    };
+
+    window.addEventListener('resize', handleViewportOrientation);
+    window.addEventListener('orientationchange', handleViewportOrientation);
+    return () => {
+      window.removeEventListener('resize', handleViewportOrientation);
+      window.removeEventListener('orientationchange', handleViewportOrientation);
+    };
+  }, [isTouchDevice, launchGameplay, setMobileModeSynced]);
+
+  // Keyboard Controls
+  useEffect(() => {
+    const syncKeyboardJoystick = () => {
+      const d = keyDirRef.current;
+      let kx = (d.right ? 1 : 0) - (d.left ? 1 : 0);
+      let ky = (d.down ? 1 : 0) - (d.up ? 1 : 0);
+      if (kx && ky) {
+        kx *= 0.707;
+        ky *= 0.707;
+      }
+      applyJoystickVisual(kx, ky);
     };
 
     const handleKeyDown = (e) => {
@@ -241,14 +446,18 @@ const ThemeSection = () => {
         return;
       }
 
+      if (mobileModeRef.current === 'choose' || mobileModeRef.current === 'rotate-wait') return;
+
       if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
       }
 
-      const vis = mapKeyToVisual(k);
-      if (vis) {
-        setPressedBtns((prev) => (prev[vis] ? prev : { ...prev, [vis]: true }));
-      }
+      if (k === 'arrowup' || k === 'w') keyDirRef.current.up = true;
+      if (k === 'arrowdown' || k === 's') keyDirRef.current.down = true;
+      if (k === 'arrowleft' || k === 'a') keyDirRef.current.left = true;
+      if (k === 'arrowright' || k === 'd') keyDirRef.current.right = true;
+      if (k === ' ') setActionPressed(true);
+      syncKeyboardJoystick();
 
       if (!e.repeat) {
         gameEngineRef.current?.setKey(k, true);
@@ -258,10 +467,13 @@ const ThemeSection = () => {
     const handleKeyUp = (e) => {
       if (!isPlayingRef.current) return;
       const k = e.key.toLowerCase();
-      const vis = mapKeyToVisual(k);
-      if (vis) {
-        setPressedBtns((prev) => (!prev[vis] ? prev : { ...prev, [vis]: false }));
-      }
+      if (k === 'arrowup' || k === 'w') keyDirRef.current.up = false;
+      if (k === 'arrowdown' || k === 's') keyDirRef.current.down = false;
+      if (k === 'arrowleft' || k === 'a') keyDirRef.current.left = false;
+      if (k === 'arrowright' || k === 'd') keyDirRef.current.right = false;
+      if (k === ' ') setActionPressed(false);
+      syncKeyboardJoystick();
+
       gameEngineRef.current?.setKey(k, false);
     };
 
@@ -277,7 +489,7 @@ const ThemeSection = () => {
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('popstate', handlePopState);
     };
-  }, [exitPlayMode]);
+  }, [applyJoystickVisual, exitPlayMode]);
 
   useEffect(() => {
     return () => {
@@ -285,6 +497,113 @@ const ThemeSection = () => {
       lenisRef.current?.start();
     };
   }, []);
+
+  // Analog Pointer/Touch Drag Handlers
+  const updateJoystickFromPointer = useCallback(
+    (clientX, clientY) => {
+      const drag = joyDragRef.current;
+      if (!drag.active) return;
+
+      const dx = clientX - drag.cx;
+      const dy = clientY - drag.cy;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(dist, drag.maxR);
+      const ang = Math.atan2(dy, dx);
+      const nx = dist > 0.01 ? (Math.cos(ang) * clamped) / drag.maxR : 0;
+      const ny = dist > 0.01 ? (Math.sin(ang) * clamped) / drag.maxR : 0;
+
+      applyJoystickVisual(nx, ny);
+
+      const engine = gameEngineRef.current;
+      if (engine) {
+        const dead = 0.22;
+        engine.setVirtualDir('left', nx < -dead);
+        engine.setVirtualDir('right', nx > dead);
+        engine.setVirtualDir('up', ny < -dead);
+        engine.setVirtualDir('down', ny > dead);
+      }
+    },
+    [applyJoystickVisual]
+  );
+
+  const handleJoystickPointerDown = (e, mode = 'console') => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!isPlayingRef.current) {
+      enterPlayMode();
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    joyDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      cx: rect.left + rect.width / 2,
+      cy: rect.top + rect.height / 2,
+      maxR: Math.max(24, Math.min(rect.width, rect.height) * 0.42),
+      mode,
+    };
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore
+    }
+
+    updateJoystickFromPointer(e.clientX, e.clientY);
+  };
+
+  const handleJoystickPointerMove = (e) => {
+    if (!joyDragRef.current.active || e.pointerId !== joyDragRef.current.pointerId) return;
+    e.preventDefault();
+    updateJoystickFromPointer(e.clientX, e.clientY);
+  };
+
+  const handleJoystickPointerEnd = (e) => {
+    if (!joyDragRef.current.active || e.pointerId !== joyDragRef.current.pointerId) return;
+    joyDragRef.current.active = false;
+    joyDragRef.current.pointerId = null;
+    applyJoystickVisual(0, 0);
+    const engine = gameEngineRef.current;
+    if (engine) {
+      engine.setVirtualDir('up', false);
+      engine.setVirtualDir('down', false);
+      engine.setVirtualDir('left', false);
+      engine.setVirtualDir('right', false);
+    }
+  };
+
+  const bindActionButton = () => ({
+    onPointerDown: (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!isPlayingRef.current) {
+        enterPlayMode();
+        return;
+      }
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
+      setActionPressed(true);
+      gameEngineRef.current?.setVirtualAction(true);
+    },
+    onPointerUp: (e) => {
+      e.stopPropagation();
+      setActionPressed(false);
+      gameEngineRef.current?.setVirtualAction(false);
+    },
+    onPointerCancel: () => {
+      setActionPressed(false);
+      gameEngineRef.current?.setVirtualAction(false);
+    },
+    onLostPointerCapture: () => {
+      setActionPressed(false);
+      gameEngineRef.current?.setVirtualAction(false);
+    },
+  });
 
   // Opt-In Mobile Gyroscope Tilt
   const toggleGyro = async () => {
@@ -305,7 +624,7 @@ const ThemeSection = () => {
       gyroActiveRef.current = true;
       setGyroEnabled(true);
     } catch {
-      // Ignore unsupported gyro permissions
+      // Ignore
     }
   };
 
@@ -325,7 +644,7 @@ const ThemeSection = () => {
   }, [gyroEnabled]);
 
   // ONE UNIFIED requestAnimationFrame LOOP (gsap.ticker)
-  // Drives: Lenis + Direct Game Canvas + Reactive Embers/Leaves/Chimney Smoke + 2.5D Tilt
+  // Drives: Lenis + Game Engine + 2.5D Tilt + Starfield + Sparks + Chimney Smoke + Scroll Pixel Runner
   useEffect(() => {
     const fxCanvas = fxCanvasRef.current;
     const fxCtx = fxCanvas ? fxCanvas.getContext('2d') : null;
@@ -342,6 +661,7 @@ const ThemeSection = () => {
       fxCanvas.width = fxW * dpr;
       fxCanvas.height = fxH * dpr;
       fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fxCtx.imageSmoothingEnabled = false;
     };
     resizeFx();
     window.addEventListener('resize', resizeFx);
@@ -363,26 +683,105 @@ const ThemeSection = () => {
       }
     }
 
-    const particleCount = isPhone ? 24 : 56;
+    // 16-bit twinkling starfield
+    const starCount = isPhone ? 24 : 52;
+    const stars = Array.from({ length: starCount }, (_, i) => ({
+      x: Math.random() * fxW,
+      y: Math.random() * (fxH * 0.68),
+      size: i % 5 === 0 ? 3 : 2,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.002 + Math.random() * 0.003,
+      cross: i % 7 === 0,
+    }));
+
+    // Rising sparks: orange -> neon pink/cyan/yellow -> eco green
+    const particleCount = isPhone ? 20 : 44;
     const particles = Array.from({ length: particleCount }, () => ({
       x: Math.random() * fxW,
       y: Math.random() * fxH,
-      vx: (Math.random() - 0.5) * 0.5,
-      vy: -(0.45 + Math.random() * 1.1),
-      size: 1.4 + Math.random() * 2.1,
+      vx: (Math.random() - 0.5) * 0.45,
+      vy: -(0.45 + Math.random() * 1.05),
+      size: 2 + Math.floor(Math.random() * 2.2),
       phase: Math.random() * Math.PI * 2,
-      alpha: 0.25 + Math.random() * 0.62,
+      alpha: 0.3 + Math.random() * 0.55,
       isBurst: false,
     }));
 
-    const smokeWisps = Array.from({ length: isPhone ? 5 : 10 }, (_, i) => ({
-      x: fxW * (isPhone ? 0.62 : 0.76) + (Math.random() - 0.5) * 36,
-      y: fxH * 0.45 - i * 24,
-      r: 14 + Math.random() * 15,
+    // Pixelated chimney puffs leaking upward from the console
+    const smokeWisps = Array.from({ length: isPhone ? 5 : 9 }, (_, i) => ({
+      x: fxW * (isPhone ? 0.62 : 0.74) + (Math.random() - 0.5) * 28,
+      y: fxH * 0.44 - i * 22,
+      size: 6 + Math.floor(Math.random() * 6),
       life: Math.random(),
-      speed: 0.14 + Math.random() * 0.09,
-      drift: 0.25 + Math.random() * 0.3,
+      speed: 0.16 + Math.random() * 0.09,
+      drift: 0.22 + Math.random() * 0.28,
     }));
+
+    // Scroll-driven pixel runner litter items & pickup popups
+    const runnerLitter = RUNNER_LITTER_POSITIONS.map((pos, idx) => ({
+      pos,
+      type: idx % 3,
+      picked: false,
+    }));
+    const pickupPops = [];
+
+    const drawPixelLitter = (g, x, groundY, type, px) => {
+      const ix = Math.round(x);
+      const iy = Math.round(groundY);
+      if (type === 0) {
+        g.fillStyle = '#140c24';
+        g.fillRect(ix - px, iy - px * 5, px * 4, px * 5);
+        g.fillStyle = '#4ad66d';
+        g.fillRect(ix, iy - px * 4, px * 2, px * 3);
+        g.fillStyle = '#b4ff9f';
+        g.fillRect(ix, iy - px * 5, px, px);
+      } else if (type === 1) {
+        g.fillStyle = '#140c24';
+        g.fillRect(ix - px, iy - px * 4, px * 5, px * 4);
+        g.fillStyle = '#ff2e97';
+        g.fillRect(ix, iy - px * 3, px * 3, px * 2);
+        g.fillStyle = '#f5e625';
+        g.fillRect(ix, iy - px * 2, px * 3, px);
+      } else {
+        g.fillStyle = '#140c24';
+        g.fillRect(ix - px, iy - px * 4, px * 5, px * 4);
+        g.fillStyle = '#00e5ff';
+        g.fillRect(ix, iy - px * 3, px * 3, px * 2);
+        g.fillStyle = '#ffffff';
+        g.fillRect(ix + px, iy - px * 3, px, px);
+      }
+    };
+
+    const drawPixelRunner = (g, cx, groundY, stepVal, facingRight, px) => {
+      const frame = Math.floor(stepVal) % 2;
+      const bob = frame === 1 ? -px : 0;
+      const ox = Math.round(cx - 5 * px);
+      const oy = Math.round(groundY - 15 * px);
+
+      g.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      g.fillRect(ox + px, Math.round(groundY) - px, 8 * px, px * 2);
+
+      const legs = frame === 0 ? [[2, 0], [6, 0]] : [[3, 1], [5, 0]];
+      for (const [lc, lift] of legs) {
+        const col = facingRight ? lc : 8 - lc;
+        g.fillStyle = RUNNER_PAL.B;
+        g.fillRect(ox + col * px, oy + (11 - lift) * px, 2 * px, 3 * px);
+        g.fillStyle = RUNNER_PAL.K;
+        g.fillRect(ox + col * px, oy + (14 - lift) * px, 2 * px, px);
+      }
+
+      for (let r = 0; r < RUNNER_SIDE_BODY.length; r++) {
+        const row = RUNNER_SIDE_BODY[r];
+        const yy = oy + r * px + bob;
+        for (let c = 0; c < 10; c++) {
+          const ch = row[c];
+          if (ch === '.') continue;
+          const col = facingRight ? c : 9 - c;
+          g.fillStyle = RUNNER_PAL[ch];
+          g.fillRect(ox + col * px, yy, px, px);
+        }
+      }
+    };
 
     let lastTime = performance.now();
 
@@ -395,70 +794,107 @@ const ThemeSection = () => {
         lenisRef.current.raf(gsapTime * 1000);
       }
 
-      if (!isInViewRef.current) return;
+      if (!isInViewRef.current && !isPlayingRef.current) return;
 
+      // 2.5D Tilt
       if (deviceTiltRef.current && !prefersReducedMotion) {
-        const cur = tiltCurrentRef.current;
-        const tgt = tiltTargetRef.current;
-        cur.rx += (tgt.rx - cur.rx) * 0.09;
-        cur.ry += (tgt.ry - cur.ry) * 0.09;
-        deviceTiltRef.current.style.transform = `perspective(1200px) rotateX(${cur.rx.toFixed(
-          2
-        )}deg) rotateY(${cur.ry.toFixed(2)}deg)`;
+        if (isPlayingRef.current) {
+          deviceTiltRef.current.style.transform = 'none';
+        } else {
+          const cur = tiltCurrentRef.current;
+          const tgt = tiltTargetRef.current;
+          cur.rx += (tgt.rx - cur.rx) * 0.09;
+          cur.ry += (tgt.ry - cur.ry) * 0.09;
+          deviceTiltRef.current.style.transform = `perspective(1200px) rotateX(${cur.rx.toFixed(
+            2
+          )}deg) rotateY(${cur.ry.toFixed(2)}deg)`;
+        }
       }
 
+      // Step direct-canvas pixel game
       if (gameEngineRef.current) {
         gameEngineRef.current.step(dt);
+        if (isPlayingRef.current && gameEngineRef.current.getHoldProgress) {
+          const hp = gameEngineRef.current.getHoldProgress().toFixed(3);
+          actionHitboxRef.current?.style.setProperty('--hold-p', hp);
+          portraitActionBtnRef.current?.style.setProperty('--hold-p', hp);
+        }
       }
 
-      if (fxCtx && !prefersReducedMotion) {
+      // Unified FX Pass: Starfield + Chimney Puffs + Neon Sparks + Scroll Pixel Runner
+      if (fxCtx && !prefersReducedMotion && !(isPlayingRef.current && fxW <= 920)) {
         fxCtx.clearRect(0, 0, fxW, fxH);
         const clean = cleanRatioRef.current;
+        const ignited = isIgnitedRef.current;
 
         if (burstRequestRef.current) {
           burstRequestRef.current = false;
-          for (let i = 0; i < Math.min(26, particles.length); i++) {
+          for (let i = 0; i < Math.min(28, particles.length); i++) {
             const p = particles[i];
             const ang = Math.random() * Math.PI * 2;
-            const spd = 2.2 + Math.random() * 3.6;
-            p.x = fxW * 0.5 + (Math.random() - 0.5) * 180;
+            const spd = 2.4 + Math.random() * 4.2;
+            p.x = fxW * 0.5 + (Math.random() - 0.5) * 200;
             p.y = fxH * 0.5 + (Math.random() - 0.5) * 40;
             p.vx = Math.cos(ang) * spd;
-            p.vy = Math.sin(ang) * spd - 1.4;
+            p.vy = Math.sin(ang) * spd - 1.2;
             p.alpha = 1;
             p.isBurst = true;
           }
         }
 
-        // Leaking chimney smoke from the handheld area (stops when factory is fixed)
-        if (isIgnitedRef.current && !factoryFixedRef.current) {
+        // 1. Twinkling 16-bit Starfield (cyan, hot pink, acid yellow)
+        if (ignited) {
+          for (let i = 0; i < stars.length; i++) {
+            const st = stars[i];
+            const twinkle = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(now * st.speed + st.phase));
+            const sx = Math.round(st.x);
+            const sy = Math.round(st.y);
+
+            if (clean > 0.5 && i % 3 === 0) {
+              fxCtx.fillStyle = `rgba(176, 255, 148, ${(twinkle * 0.68).toFixed(3)})`;
+            } else if (i % 5 === 0) {
+              fxCtx.fillStyle = `rgba(255, 46, 151, ${(twinkle * 0.72).toFixed(3)})`;
+            } else if (i % 4 === 0) {
+              fxCtx.fillStyle = `rgba(245, 230, 37, ${(twinkle * 0.68).toFixed(3)})`;
+            } else {
+              fxCtx.fillStyle = `rgba(0, 229, 255, ${(twinkle * 0.62).toFixed(3)})`;
+            }
+
+            if (st.cross && twinkle > 0.68) {
+              fxCtx.fillRect(sx - 2, sy, 6, 2);
+              fxCtx.fillRect(sx, sy - 2, 2, 6);
+            } else {
+              fxCtx.fillRect(sx, sy, st.size, st.size);
+            }
+          }
+        }
+
+        // 2. Pixel Chimney Puffs leaking upward from the console
+        if (ignited && !factoryFixedRef.current) {
           const originX = fxW <= 960 ? fxW * 0.62 : fxW * 0.75;
-          const originY = fxW <= 960 ? fxH * 0.54 : fxH * 0.44;
-          const smokeOpacityScale = Math.max(0.15, 1 - clean * 0.85);
+          const originY = fxW <= 960 ? fxH * 0.54 : fxH * 0.43;
+          const smokeScale = Math.max(0.12, 1 - clean * 0.88);
 
           for (let i = 0; i < smokeWisps.length; i++) {
             const s = smokeWisps[i];
             s.life += dt * s.speed;
             if (s.life >= 1) {
               s.life = 0;
-              s.x = originX + (Math.random() - 0.5) * 34;
+              s.x = originX + (Math.random() - 0.5) * 28;
               s.y = originY;
-              s.r = 12 + Math.random() * 14;
+              s.size = 6 + Math.floor(Math.random() * 6);
             }
             s.x += s.drift;
             s.y -= 0.52;
-            const fade = Math.sin(s.life * Math.PI) * 0.13 * smokeOpacityScale;
-            const radius = s.r * (0.8 + s.life * 1.35);
+            const fade = Math.sin(s.life * Math.PI) * 0.16 * smokeScale;
+            const pxSize = Math.round(s.size * (0.9 + s.life * 1.15));
 
-            fxCtx.fillStyle = `rgba(115, 102, 92, ${fade.toFixed(3)})`;
-            fxCtx.beginPath();
-            fxCtx.arc(s.x, s.y, radius, 0, Math.PI * 2);
-            fxCtx.fill();
+            fxCtx.fillStyle = `rgba(142, 92, 210, ${fade.toFixed(3)})`;
+            fxCtx.fillRect(Math.round(s.x), Math.round(s.y), pxSize, pxSize);
           }
         }
 
-        // Reactive Embers (orange sparks -> green leaves/fireflies)
-        fxCtx.globalCompositeOperation = 'lighter';
+        // 3. Rising Pixel Sparks (Orange pre lock-in -> Hot Pink / Cyan / Yellow post -> Green clean)
         for (let i = 0; i < particles.length; i++) {
           const p = particles[i];
           if (p.isBurst) {
@@ -471,12 +907,12 @@ const ThemeSection = () => {
               p.isBurst = false;
               p.y = fxH + 10;
               p.x = Math.random() * fxW;
-              p.vx = (Math.random() - 0.5) * 0.5;
-              p.vy = -(0.45 + Math.random() * 1.1);
-              p.alpha = 0.25 + Math.random() * 0.62;
+              p.vx = (Math.random() - 0.5) * 0.45;
+              p.vy = -(0.45 + Math.random() * 1.05);
+              p.alpha = 0.3 + Math.random() * 0.55;
             }
           } else {
-            p.x += p.vx + Math.sin(now * 0.0014 + p.phase) * 0.34;
+            p.x += p.vx + Math.sin(now * 0.0014 + p.phase) * 0.3;
             p.y += p.vy;
             if (p.y < -12) {
               p.y = fxH + 10;
@@ -487,26 +923,95 @@ const ThemeSection = () => {
           }
 
           const isLeaf = i / particles.length < clean;
-          const flicker = 0.65 + 0.35 * Math.sin(now * 0.005 + p.phase);
+          const flicker = 0.6 + 0.4 * Math.sin(now * 0.005 + p.phase);
           const a = p.alpha * flicker;
 
           if (isLeaf) {
             fxCtx.fillStyle =
               i % 2 === 0
-                ? `rgba(155, 232, 106, ${a.toFixed(3)})`
+                ? `rgba(122, 217, 87, ${a.toFixed(3)})`
                 : `rgba(214, 255, 168, ${(a * 0.9).toFixed(3)})`;
-            fxCtx.fillRect(p.x, p.y, p.size * 1.35, p.size * 0.95);
+          } else if (ignited) {
+            const mod = i % 3;
+            if (mod === 0) fxCtx.fillStyle = `rgba(255, 46, 151, ${a.toFixed(3)})`;
+            else if (mod === 1) fxCtx.fillStyle = `rgba(0, 229, 255, ${(a * 0.92).toFixed(3)})`;
+            else fxCtx.fillStyle = `rgba(245, 230, 37, ${a.toFixed(3)})`;
           } else {
             fxCtx.fillStyle =
               i % 3 === 0
-                ? `rgba(255, 224, 140, ${a.toFixed(3)})`
-                : `rgba(255, 118, 28, ${(a * 0.85).toFixed(3)})`;
-            fxCtx.beginPath();
-            fxCtx.arc(p.x, p.y, p.size * 0.72, 0, Math.PI * 2);
-            fxCtx.fill();
+                ? `rgba(255, 224, 140, ${(a * 0.9).toFixed(3)})`
+                : `rgba(255, 122, 26, ${(a * 0.88).toFixed(3)})`;
+          }
+
+          fxCtx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+        }
+
+        // 4. Scroll-Driven Pixel Runner & Litter Pickup Along the Bottom Edge
+        if (!isPlayingRef.current) {
+          const p = scrollProgressRef.current;
+          const px = fxW <= 640 ? 1.5 : 2;
+          const margin = fxW <= 640 ? 20 : 34;
+          const trackW = Math.max(120, fxW - margin * 2);
+          const groundY = fxH - (fxW <= 640 ? 10 : 12);
+          const runnerX = margin + p * trackW;
+
+          fxCtx.fillStyle = ignited
+            ? clean > 0.6
+              ? 'rgba(122, 217, 87, 0.32)'
+              : 'rgba(0, 229, 255, 0.28)'
+            : 'rgba(255, 122, 26, 0.28)';
+          fxCtx.fillRect(margin, groundY, trackW, 2);
+
+          for (let i = 0; i < runnerLitter.length; i++) {
+            const item = runnerLitter[i];
+            const ix = margin + item.pos * trackW;
+            if (!item.picked && p >= item.pos - 0.012) {
+              item.picked = true;
+              pickupPops.push({
+                x: ix,
+                y: groundY - 12,
+                life: 0,
+                maxLife: 0.72,
+                sparks: Array.from({ length: 6 }, (_, s) => {
+                  const a = (s / 6) * Math.PI * 2 + 0.3;
+                  return { vx: Math.cos(a) * 34, vy: Math.sin(a) * 28 - 22 };
+                }),
+              });
+            } else if (item.picked && p < item.pos - 0.03) {
+              item.picked = false;
+            }
+
+            if (!item.picked) {
+              drawPixelLitter(fxCtx, ix, groundY, item.type, px);
+            }
+          }
+
+          drawPixelRunner(fxCtx, runnerX, groundY, runnerStepRef.current, scrollDirRef.current >= 0, px);
+
+          for (let i = pickupPops.length - 1; i >= 0; i--) {
+            const pop = pickupPops[i];
+            pop.life += dt;
+            if (pop.life >= pop.maxLife) {
+              pickupPops.splice(i, 1);
+              continue;
+            }
+            const k = pop.life / pop.maxLife;
+            const alpha = Math.max(0, 1 - k);
+
+            fxCtx.fillStyle = `rgba(245, 230, 37, ${alpha.toFixed(3)})`;
+            for (let s = 0; s < pop.sparks.length; s++) {
+              const sp = pop.sparks[s];
+              const sx = pop.x + sp.vx * pop.life;
+              const sy = pop.y + sp.vy * pop.life + 45 * pop.life * pop.life;
+              fxCtx.fillRect(Math.round(sx), Math.round(sy), 3, 3);
+            }
+
+            fxCtx.font = '700 9px "Press Start 2P", monospace';
+            fxCtx.textAlign = 'center';
+            fxCtx.fillStyle = `rgba(122, 217, 87, ${alpha.toFixed(3)})`;
+            fxCtx.fillText('+10', Math.round(pop.x), Math.round(pop.y - 6 - k * 18));
           }
         }
-        fxCtx.globalCompositeOperation = 'source-over';
       }
     };
 
@@ -524,30 +1029,28 @@ const ThemeSection = () => {
     };
   }, [prefersReducedMotion]);
 
-  // One-Shot Timed Lock-In Impact on inner wordPunchRef (never conflicts with outer glide tween)
+  // One-Shot Timed Lock-In Impact
   const fireLockInImpact = useCallback(() => {
     burstRequestRef.current = true;
     if (!wordPunchRef.current || !flashRef.current) return;
 
     const tl = gsap.timeline();
-    tl.to(wordPunchRef.current, { scale: 1.05, duration: 0.14, ease: 'power2.out' }, 0)
+    tl.to(wordPunchRef.current, { scale: 1.055, duration: 0.14, ease: 'power2.out' }, 0)
       .to(wordPunchRef.current, { scale: 1, duration: 0.36, ease: 'power2.inOut' }, 0.14)
-      .fromTo(flashRef.current, { opacity: 0 }, { opacity: 0.85, duration: 0.12, ease: 'power2.out' }, 0)
-      .to(flashRef.current, { opacity: 0, duration: 0.38, ease: 'power2.inOut' }, 0.12);
+      .fromTo(flashRef.current, { opacity: 0 }, { opacity: 0.9, duration: 0.12, ease: 'power2.out' }, 0)
+      .to(flashRef.current, { opacity: 0, duration: 0.42, ease: 'power2.inOut' }, 0.12);
 
     if (shockwaveRef.current) {
       tl.fromTo(
         shockwaveRef.current,
-        { scale: 0.25, opacity: 0.85 },
-        { scale: 2.2, opacity: 0, duration: 0.58, ease: 'power2.out' },
+        { scale: 0.25, opacity: 0.95 },
+        { scale: 2.35, opacity: 0, duration: 0.62, ease: 'power2.out' },
         0
       );
     }
   }, []);
 
-  // GSAP ScrollTrigger Choreography:
-  // Single "BE THE CHANGE" assembles dead-center -> locks in -> glides smoothly into left column
-  // while handheld glides in from the right & editorial paragraph + "PLAY OUR GAME" reveal below.
+  // GSAP ScrollTrigger Choreography
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
@@ -562,9 +1065,9 @@ const ThemeSection = () => {
     const ctx = gsap.context(() => {
       const slots = letterSlotRefs.current.filter(Boolean);
       const thins = thinCopyRefs.current.filter(Boolean);
-      const heavies = heavyCopyRefs.current.filter(Boolean);
+      const oranges = orangeCopyRefs.current.filter(Boolean);
+      const neons = neonCopyRefs.current.filter(Boolean);
 
-      // Compute exact center offset from the un-transformed .vhh-title-slot anchor
       const getCenterMetrics = () => {
         const secRect = section.getBoundingClientRect();
         const slotRect = titleSlotRef.current
@@ -580,18 +1083,17 @@ const ThemeSection = () => {
       const isMobileNow = () => window.innerWidth <= 960;
       const scatterScale = () => Math.min(1, window.innerWidth / 960);
 
-      // Initial States
       gsap.set(prefixRef.current, { opacity: 0, y: 12 });
       gsap.set(wordPunchRef.current, { scale: 1 });
       gsap.set(flashRef.current, { opacity: 0 });
       gsap.set(shockwaveRef.current, { opacity: 0, scale: 0.25 });
 
       gsap.set(marqueeWrapRef.current, { opacity: 0 });
-      gsap.set(skylineRef.current, { opacity: 0, yPercent: 35 });
+      gsap.set(retroFloorRef.current, { opacity: 0 });
+      gsap.set(cartridgeChromeRef.current, { opacity: 0 });
       gsap.set(editorialBodyRef.current, { opacity: 0, y: 26, pointerEvents: 'none' });
       gsap.set(scrollDockRef.current, { opacity: 1 });
 
-      // Smooth prefix fade-in before pin locks
       gsap.to(prefixRef.current, {
         opacity: 1,
         y: 0,
@@ -604,7 +1106,6 @@ const ThemeSection = () => {
         },
       });
 
-      // Main Pinned Timeline (360vh desktop / 280vh mobile)
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
@@ -620,21 +1121,26 @@ const ThemeSection = () => {
           onUpdate: (self) => {
             const p = self.progress;
             const prev = prevProgressRef.current;
+            const delta = p - prev;
 
-            // One-shot lock-in at 34%
+            scrollProgressRef.current = p;
+            if (Math.abs(delta) > 0.0005) {
+              scrollDirRef.current = delta > 0 ? 1 : -1;
+              runnerStepRef.current += Math.abs(delta) * 48;
+            }
+
             if (prev < 0.34 && p >= 0.34 && !lockInFiredRef.current) {
               lockInFiredRef.current = true;
               isIgnitedRef.current = true;
               setIsIgnited(true);
               fireLockInImpact();
-            } else if (p < 0.28 && lockInFiredRef.current) {
+            } else if (p < 0.3 && lockInFiredRef.current) {
               lockInFiredRef.current = false;
               isIgnitedRef.current = false;
               setIsIgnited(false);
             }
 
-            // Thin smog inside live pixel game continuously across 0..70%
-            const veilP = Math.max(0, Math.min(1, p / 0.7));
+            const veilP = Math.max(0, Math.min(1, p / 0.72));
             gameEngineRef.current?.setVeil(veilP);
 
             const pct = Math.round(veilP * 100);
@@ -646,8 +1152,8 @@ const ThemeSection = () => {
             }
             if (scrollPromptRef.current) {
               if (p < 0.34) scrollPromptRef.current.textContent = 'SCROLL TO IGNITE';
-              else if (p < 0.7) scrollPromptRef.current.textContent = 'SCROLL TO ENTER THE WORLD';
-              else scrollPromptRef.current.textContent = 'PLAY OUR GAME · OR KEEP SCROLLING';
+              else if (p < 0.72) scrollPromptRef.current.textContent = 'ARCADE MODE ON';
+              else scrollPromptRef.current.textContent = 'PLAY OR SCROLL';
             }
 
             prevProgressRef.current = p;
@@ -655,7 +1161,6 @@ const ThemeSection = () => {
         },
       });
 
-      // Position unified title mover dead-center for 0..38%, then glide cleanly to (0, 0, scale: 1)
       tl.fromTo(
         titleMoverRef.current,
         {
@@ -673,7 +1178,7 @@ const ThemeSection = () => {
         0.38
       );
 
-      // 0–34%: Scattered thin-grey letters converge left-to-right & crossfade via opacity to molten heavy copy
+      // Phase 1 (0-34%): Assemble & crossfade thin-grey -> heavy MOLTEN ORANGE
       const count = slots.length;
       const letterDur = 0.16;
       const staggerStep = count > 1 ? (0.34 - letterDur) / (count - 1) : 0;
@@ -715,16 +1220,21 @@ const ThemeSection = () => {
         );
 
         tl.fromTo(
-          heavies[i],
+          oranges[i],
           { opacity: 0 },
           { opacity: 1, duration: letterDur * 0.7, ease: 'power2.inOut' },
           startAt + letterDur * 0.24
         );
+
+        gsap.set(neons[i], { opacity: 0 });
       });
 
-      // 40–72%: Coordinated Split Reveal — handheld glides in from right as title settles on left
-      tl.to(marqueeWrapRef.current, { opacity: 1, duration: 0.3, ease: 'power2.out' }, 0.4)
-        .to(skylineRef.current, { opacity: 1, yPercent: 0, duration: 0.32, ease: 'power2.out' }, 0.44)
+      // Phase 2 (35-46%): Crossfade CHANGE from Molten Orange -> Orange->Pink->Violet Neon Gradient
+      tl.to(oranges, { opacity: 0, duration: 0.11, ease: 'power2.inOut' }, 0.35)
+        .to(neons, { opacity: 1, duration: 0.11, ease: 'power2.inOut' }, 0.35)
+        .to(retroFloorRef.current, { opacity: 1, duration: 0.26, ease: 'power2.out' }, 0.36)
+        .to(marqueeWrapRef.current, { opacity: 1, duration: 0.3, ease: 'power2.out' }, 0.38)
+        .to(cartridgeChromeRef.current, { opacity: 1, duration: 0.28, ease: 'power2.out' }, 0.44)
         .fromTo(
           deviceEntranceRef.current,
           {
@@ -756,9 +1266,6 @@ const ThemeSection = () => {
           },
           0.52
         )
-        // 72–94%: Calm playable hold + subtle skyline parallax
-        .to(skylineRef.current, { yPercent: -6, duration: 0.26, ease: 'none' }, 0.72)
-        // 88–98%: Fade out bottom scroll dock cleanly before handing off to Highlights
         .to(scrollDockRef.current, { opacity: 0, duration: 0.1, ease: 'power1.out' }, 0.88);
     }, section);
 
@@ -768,7 +1275,7 @@ const ThemeSection = () => {
     };
   }, [letters, prefersReducedMotion, fireLockInImpact]);
 
-  // Desktop mouse tilt (±6°) + Mobile finger-drag tilt
+  // Idle Pointer / Touch Tilt
   const handleSectionPointerMove = (e) => {
     if (isPlayingRef.current || prefersReducedMotion || gyroActiveRef.current) return;
     if (e.pointerType === 'touch') return;
@@ -811,69 +1318,17 @@ const ThemeSection = () => {
     }
   };
 
-  // Tactile Hardware D-Pad & A-Button Handlers
-  const bindDirButton = (dir) => ({
-    onPointerDown: (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!isPlayingRef.current) enterPlayMode();
-      setPressedBtns((prev) => ({ ...prev, [dir]: true }));
-      gameEngineRef.current?.setVirtualDir(dir, true);
-    },
-    onPointerUp: (e) => {
-      e.stopPropagation();
-      setPressedBtns((prev) => ({ ...prev, [dir]: false }));
-      gameEngineRef.current?.setVirtualDir(dir, false);
-    },
-    onPointerLeave: () => {
-      setPressedBtns((prev) => ({ ...prev, [dir]: false }));
-      gameEngineRef.current?.setVirtualDir(dir, false);
-    },
-    onPointerCancel: () => {
-      setPressedBtns((prev) => ({ ...prev, [dir]: false }));
-      gameEngineRef.current?.setVirtualDir(dir, false);
-    },
-  });
-
-  const bindActionButton = () => ({
-    onPointerDown: (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!isPlayingRef.current) {
-        enterPlayMode();
-        return;
-      }
-      setPressedBtns((prev) => ({ ...prev, act: true }));
-      gameEngineRef.current?.setVirtualAction(true);
-    },
-    onPointerUp: (e) => {
-      e.stopPropagation();
-      setPressedBtns((prev) => ({ ...prev, act: false }));
-      gameEngineRef.current?.setVirtualAction(false);
-    },
-    onPointerLeave: () => {
-      setPressedBtns((prev) => ({ ...prev, act: false }));
-      gameEngineRef.current?.setVirtualAction(false);
-    },
-    onPointerCancel: () => {
-      setPressedBtns((prev) => ({ ...prev, act: false }));
-      gameEngineRef.current?.setVirtualAction(false);
-    },
-  });
-
   const trashDone = hud.trash >= hud.totalTrash;
   const treesDone = hud.trees >= hud.totalTrees;
 
-  const screenHoleStyle =
-    useCustomRenders && deviceAssets.screenHole
-      ? {
-          position: 'absolute',
-          left: `${deviceAssets.screenHole.left}%`,
-          top: `${deviceAssets.screenHole.top}%`,
-          width: `${deviceAssets.screenHole.width}%`,
-          height: `${deviceAssets.screenHole.height}%`,
-        }
-      : undefined;
+  const actionButtonLabel =
+    hud.targetKind === 'trash'
+      ? 'PICK UP'
+      : hud.targetKind === 'spot'
+      ? 'HOLD\nPLANT'
+      : hud.targetKind === 'filter'
+      ? 'HOLD\nFILTER'
+      : 'ACT';
 
   return (
     <div className="vhh-seamless-bridge">
@@ -881,17 +1336,17 @@ const ThemeSection = () => {
         ref={sectionRef}
         className={`vhh-section ${isIgnited ? 'is-ignited' : ''} ${
           isPlaying ? 'is-playing' : ''
-        } ${gameWon ? 'is-complete' : ''} ${
-          prefersReducedMotion ? 'is-reduced-motion' : ''
-        }`}
+        } ${mobileMode !== 'none' ? `mode-${mobileMode}` : ''} ${
+          gameWon ? 'is-complete' : ''
+        } ${prefersReducedMotion ? 'is-reduced-motion' : ''}`}
         onPointerMove={handleSectionPointerMove}
         onPointerLeave={handleSectionPointerLeave}
         aria-label={`${prefix} ${word} Interactive Experience`}
       >
-        {/* Unified Color Story: Cold Ash -> Molten Fire -> Eco Green (Opacity Only) */}
-        <div className="vhh-bg-layer vhh-bg-cold" aria-hidden="true" />
+        {/* Background Color Story: Warm Hero Orange (0-34%) -> Neon Pink/Cyan/Violet Arcade (34%+) -> Eco Green */}
+        <div className="vhh-bg-layer vhh-bg-ember" aria-hidden="true" />
         <div
-          className="vhh-bg-layer vhh-bg-fire"
+          className="vhh-bg-layer vhh-bg-arcade"
           style={{ opacity: isIgnited ? (1 - hud.cleanRatio * 0.85).toFixed(3) : 0 }}
           aria-hidden="true"
         />
@@ -901,7 +1356,26 @@ const ThemeSection = () => {
           aria-hidden="true"
         />
 
-        {/* Opposing Outlined "CHANGE" Background Marquee (~8% Opacity) */}
+        {/* Nostalgic Handheld Dot-Matrix Upper Texture */}
+        <div className="vhh-dotmatrix-bg" aria-hidden="true" />
+
+        {/* GPU-Animated 16-Bit Perspective Floor Grid + Neon Horizon Line */}
+        <div ref={retroFloorRef} className="vhh-retro-floor-wrap" aria-hidden="true">
+          <div className="vhh-horizon-line" />
+          <div className="vhh-retro-floor-plane">
+            <div className="vhh-retro-floor-grid" />
+          </div>
+        </div>
+
+        {/* Crisp Pixel-Font Corner Cartridge Labels (Press Start 2P) */}
+        <div ref={cartridgeChromeRef} className="vhh-cartridge-chrome" aria-hidden="true">
+          <span className="vhh-cart-tag tag-tl">SYS // V-27 CARTRIDGE</span>
+          <span className="vhh-cart-tag tag-tr">16-BIT ECO EDITION</span>
+          <span className="vhh-cart-tag tag-bl">CH-01 · INSERT COIN</span>
+          <span className="vhh-cart-tag tag-br">AMRITA · 22–24 JAN 2027</span>
+        </div>
+
+        {/* Opposing Outlined "CHANGE" Background Marquee (Cyan + Hot Pink) */}
         <div ref={marqueeWrapRef} className="vhh-bg-marquee" aria-hidden="true">
           <div className="vhh-marquee-row row-left">
             <span>CHANGE · CHANGE · CHANGE · CHANGE · </span>
@@ -913,40 +1387,20 @@ const ThemeSection = () => {
           </div>
         </div>
 
-        {/* Bottom Pixel Skyline Silhouette Extending the Game World */}
-        <div ref={skylineRef} className="vhh-pixel-skyline" aria-hidden="true">
-          <svg
-            className="vhh-skyline-svg vhh-skyline-ember"
-            style={{ opacity: (1 - hud.cleanRatio * 0.8).toFixed(3) }}
-            viewBox="0 0 1200 120"
-            preserveAspectRatio="none"
-          >
-            <path d="M0 120V82h24V68h18v14h26V58l22-18 22 18v24h36V74h12V64h16v10h12v14h34V52l24-20 24 20v36h44V60h56V46l18-14v14l18-14v14l18-14v28h14V24h14v36h38V74h22V62h16v12h20v14h42V56l26-22 26 22v32h48V78h16V66h20v12h16v10h36V54l22-18 22 18v34h44V62h54V48l18-14v14l18-14v14l18-14v28h14V26h14v36h44V70h26V56l24-20 24 20v34h40v30H0Z" />
-          </svg>
-          <svg
-            className="vhh-skyline-svg vhh-skyline-green"
-            style={{ opacity: (hud.cleanRatio * 0.95).toFixed(3) }}
-            viewBox="0 0 1200 120"
-            preserveAspectRatio="none"
-          >
-            <path d="M0 120V82h24V68h18v14h26V58l22-18 22 18v24h36V74h12V64h16v10h12v14h34V52l24-20 24 20v36h44V60h56V46l18-14v14l18-14v14l18-14v28h14V24h14v36h38V74h22V62h16v12h20v14h42V56l26-22 26 22v32h48V78h16V66h20v12h16v10h36V54l22-18 22 18v34h44V62h54V48l18-14v14l18-14v14l18-14v28h14V26h14v36h44V70h26V56l24-20 24 20v34h40v30H0Z" />
-          </svg>
-        </div>
-
-        {/* Reactive Embers -> Green Fireflies/Leaves + Leaking Chimney Smoke Canvas */}
+        {/* Unified Canvas: Twinkling Stars + Neon Sparks + Chimney Puffs + Scroll Pixel Runner */}
         <canvas ref={fxCanvasRef} className="vhh-fx-canvas" aria-hidden="true" />
 
-        <div className="vhh-vignette" aria-hidden="true" />
+        {/* Low-Opacity Scanlines + Soft Screen Curve Vignette */}
+        <div className="vhh-scanlines" aria-hidden="true" />
 
         {/* One-Shot Lock-In Shockwave + Flash */}
         <div ref={shockwaveRef} className="vhh-shockwave-ring" aria-hidden="true" />
         <div ref={flashRef} className="vhh-flash-overlay" aria-hidden="true" />
 
-        {/* UNIFIED EDITORIAL + HANDHELD SPLIT GRID */}
+        {/* EDITORIAL + CUSTOM VIDYUT GAME BOY SPLIT GRID */}
         <div className="vhh-split-grid">
-          {/* LEFT COLUMN: Single Gliding Title + Integrated Paragraph + "PLAY OUR GAME" Callout */}
+          {/* LEFT COLUMN */}
           <div className="vhh-editorial-col">
-            {/* Static Un-Transformed Anchor Slot for Exact Center->Left Glide Math */}
             <div ref={titleSlotRef} className="vhh-title-slot">
               <div ref={titleMoverRef} className="vhh-title-mover">
                 <span ref={prefixRef} className="vhh-col-prefix">
@@ -969,8 +1423,14 @@ const ThemeSection = () => {
                           {char}
                         </span>
                         <span
-                          ref={(el) => (heavyCopyRefs.current[idx] = el)}
-                          className="vhh-letter-copy vhh-copy-heavy"
+                          ref={(el) => (orangeCopyRefs.current[idx] = el)}
+                          className="vhh-letter-copy vhh-copy-orange"
+                        >
+                          {char}
+                        </span>
+                        <span
+                          ref={(el) => (neonCopyRefs.current[idx] = el)}
+                          className="vhh-letter-copy vhh-copy-neon"
                         >
                           {char}
                         </span>
@@ -981,13 +1441,12 @@ const ThemeSection = () => {
               </div>
             </div>
 
-            {/* Editorial Copy + "PLAY OUR GAME" Card (Fades in cleanly once title glides left) */}
             <div ref={editorialBodyRef} className="vhh-editorial-body">
               <div className="vhh-story-block">
                 <p className="vhh-story-paragraph">{themeData.paragraph}</p>
               </div>
 
-              {/* Integrated "PLAY OUR GAME" Launch Card */}
+              {/* Stepped Pixel-Style Launch Card with Tactile Press-Down */}
               <button
                 ref={playBtnRef}
                 type="button"
@@ -1019,7 +1478,6 @@ const ThemeSection = () => {
                 </span>
               </button>
 
-              {/* Footer Row: Dates + Register + Mobile Gyro */}
               <div className="vhh-meta-footer">
                 <div className="vhh-footer-actions">
                   <Link
@@ -1052,7 +1510,7 @@ const ThemeSection = () => {
             </div>
           </div>
 
-          {/* RIGHT COLUMN (DESKTOP) / CENTER (MOBILE): 2.5D WIDE HANDHELD */}
+          {/* RIGHT COLUMN / FULLSCREEN PLAY STAGE */}
           <div
             ref={deviceEntranceRef}
             className="vhh-device-col"
@@ -1060,8 +1518,7 @@ const ThemeSection = () => {
             onTouchMove={handleDeviceTouchMove}
             onTouchEnd={handleDeviceTouchEnd}
           >
-            {/* Play Mode Top Bar (Live Stats Appear Strictly During Active Play) */}
-            {isPlaying && (
+            {isPlaying && mobileMode !== 'choose' && mobileMode !== 'rotate-wait' && (
               <div className="vhh-play-topbar">
                 <div className="vhh-play-hud-pill" aria-live="polite">
                   <span className={trashDone ? 'is-done' : ''}>
@@ -1075,139 +1532,153 @@ const ThemeSection = () => {
                   <span>AIR {hud.air}%</span>
                 </div>
 
-                <button
-                  type="button"
-                  className="vhh-exit-btn"
-                  onClick={() => exitPlayMode()}
-                  aria-label="Exit Play Mode"
-                >
-                  <span>{themeData.exitLabel || 'EXIT'}</span>
-                  <span aria-hidden="true">✕</span>
-                </button>
+                <div className="vhh-topbar-actions">
+                  {mobileMode === 'portrait-zoom' && (
+                    <button
+                      type="button"
+                      className="vhh-mode-switch-btn"
+                      onClick={chooseLandscapeMode}
+                    >
+                      LANDSCAPE
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="vhh-exit-btn"
+                    onClick={() => exitPlayMode()}
+                    aria-label="Exit Play Mode"
+                  >
+                    <span>{themeData.exitLabel || 'EXIT'}</span>
+                    <span aria-hidden="true">✕</span>
+                  </button>
+                </div>
               </div>
             )}
 
-            {isPlaying && isTouchDevice && (
-              <p className="vhh-rotate-hint" aria-hidden="true">
-                ROTATE PHONE FOR WIDER VIEW · USE D-PAD + A
-              </p>
-            )}
-
-            {/* 2.5D Tilting Handheld Assembly */}
+            {/* 2.5D Tilting Custom Vidyut 2027 Game Boy Assembly */}
             <div ref={deviceTiltRef} className="vhh-handheld-tilt-rig">
-              {/* Directional Screen Glow Cast Onto Page (Orange -> Green) */}
+              {/* Soft Pulsing Neon Edge Glow Behind Console (Opacity-Only Keyframe) */}
               <div
-                className="vhh-screen-spill spill-polluted"
+                className="vhh-device-pulse-glow glow-arcade"
                 style={{ opacity: (1 - hud.cleanRatio * 0.85).toFixed(3) }}
                 aria-hidden="true"
-              />
+              >
+                <div className="vhh-device-pulse-inner" />
+              </div>
               <div
-                className="vhh-screen-spill spill-clean"
+                className="vhh-device-pulse-glow glow-clean"
                 style={{ opacity: (hud.cleanRatio * 0.95).toFixed(3) }}
                 aria-hidden="true"
-              />
+              >
+                <div className="vhh-device-pulse-inner" />
+              </div>
 
-              <div className={`vhh-handheld-body ${useCustomRenders ? 'is-custom-art' : ''}`}>
-                {useCustomRenders && deviceAssets.shadowWebp && (
-                  <img src={deviceAssets.shadowWebp} alt="" className="vhh-art-layer vhh-art-shadow" />
-                )}
-                {useCustomRenders && deviceAssets.bodyWebp && (
-                  <img src={deviceAssets.bodyWebp} alt="" className="vhh-art-layer vhh-art-body" />
-                )}
-
-                {/* Left Control Wing: Tactile D-Pad */}
-                <div className="vhh-wing vhh-wing-left">
-                  <div className="vhh-speaker-grille" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-
-                  <div className="vhh-dpad" role="group" aria-label="Directional Pad">
-                    <button
-                      type="button"
-                      className={`vhh-dpad-arm dpad-up ${pressedBtns.up ? 'is-lit' : ''}`}
-                      aria-label="Move Up"
-                      {...bindDirButton('up')}
-                    />
-                    <button
-                      type="button"
-                      className={`vhh-dpad-arm dpad-right ${pressedBtns.right ? 'is-lit' : ''}`}
-                      aria-label="Move Right"
-                      {...bindDirButton('right')}
-                    />
-                    <button
-                      type="button"
-                      className={`vhh-dpad-arm dpad-down ${pressedBtns.down ? 'is-lit' : ''}`}
-                      aria-label="Move Down"
-                      {...bindDirButton('down')}
-                    />
-                    <button
-                      type="button"
-                      className={`vhh-dpad-arm dpad-left ${pressedBtns.left ? 'is-lit' : ''}`}
-                      aria-label="Move Left"
-                      {...bindDirButton('left')}
-                    />
-                    <span className="vhh-dpad-pivot" aria-hidden="true" />
-                  </div>
-                </div>
-
-                {/* Recessed 480x272 Live Pixel Canvas */}
-                <div className="vhh-screen-bezel" style={screenHoleStyle}>
+              <div className="vhh-custom-console">
+                <div className="vhh-screen-cutout">
                   <canvas
                     ref={gameCanvasRef}
                     className="vhh-game-canvas"
                     aria-label="Be The Change Pixel Game Screen"
                   />
-
-                  {useCustomRenders && deviceAssets.glassWebp ? (
-                    <img src={deviceAssets.glassWebp} alt="" className="vhh-art-glass" />
-                  ) : (
-                    <div className="vhh-glass-sheen" aria-hidden="true" />
-                  )}
-
-                  {/* Clean Idle Screen Prompt */}
-                  {!isPlaying && (
-                    <button
-                      type="button"
-                      className="vhh-screen-play-overlay"
-                      onClick={enterPlayMode}
-                      aria-label="Play our game: Be The Change"
-                    >
-                      <span className="vhh-screen-play-badge">
-                        <span aria-hidden="true">▶</span>
-                        <span>{hasPlayedOnce ? 'RESUME' : 'PLAY OUR GAME'}</span>
-                      </span>
-                    </button>
-                  )}
+                  <div className="vhh-glass-sheen" aria-hidden="true" />
                 </div>
 
-                {/* Right Control Wing: Power LED + Physical "A" Button */}
-                <div className="vhh-wing vhh-wing-right">
-                  <div className="vhh-status-led-row" aria-hidden="true">
-                    <span className={`vhh-led ${gameWon ? 'is-green' : 'is-ember'}`} />
-                    <span className="vhh-model-mark">V·27</span>
-                  </div>
+                <img
+                  src={consoleAssets.consoleWebp}
+                  alt=""
+                  decoding="async"
+                  draggable="false"
+                  className="vhh-art-layer vhh-art-console"
+                />
 
+                <img
+                  src={consoleAssets.joystickInnerWebp}
+                  alt=""
+                  decoding="async"
+                  draggable="false"
+                  className="vhh-art-layer vhh-art-joy-inner"
+                />
+
+                <img
+                  ref={consoleKnobRef}
+                  src={consoleAssets.joystickOuterWebp}
+                  alt=""
+                  decoding="async"
+                  draggable="false"
+                  className="vhh-art-layer vhh-art-joy-outer"
+                />
+
+                <img
+                  src={consoleAssets.actionButtonWebp}
+                  alt=""
+                  decoding="async"
+                  draggable="false"
+                  className={`vhh-art-layer vhh-art-action ${actionPressed ? 'is-lit' : ''}`}
+                />
+
+                {!isPlaying && (
                   <button
                     type="button"
-                    className={`vhh-action-btn ${pressedBtns.act ? 'is-lit' : ''}`}
-                    aria-label="Action Button A"
-                    {...bindActionButton()}
+                    className="vhh-screen-play-overlay"
+                    onClick={enterPlayMode}
+                    aria-label="Play our game: Be The Change"
                   >
-                    <span>A</span>
+                    <span className="vhh-screen-play-badge">
+                      <span aria-hidden="true">▶</span>
+                      <span>{hasPlayedOnce ? 'RESUME' : 'PLAY OUR GAME'}</span>
+                    </span>
                   </button>
+                )}
 
-                  <div className="vhh-speaker-grille" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                </div>
+                <div
+                  className="vhh-joy-hitbox"
+                  role="slider"
+                  aria-label="Analog Joystick"
+                  aria-valuemin={-1}
+                  aria-valuemax={1}
+                  aria-valuenow={0}
+                  onPointerDown={(e) => handleJoystickPointerDown(e, 'console')}
+                  onPointerMove={handleJoystickPointerMove}
+                  onPointerUp={handleJoystickPointerEnd}
+                  onPointerCancel={handleJoystickPointerEnd}
+                />
+
+                <button
+                  ref={actionHitboxRef}
+                  type="button"
+                  className={`vhh-action-hitbox ${hud.targetKind ? 'is-ready' : ''}`}
+                  aria-label="Action Button"
+                  {...bindActionButton()}
+                />
               </div>
             </div>
+
+            {isPlaying && mobileMode === 'portrait-zoom' && (
+              <div className="vhh-portrait-deck">
+                <div
+                  className="vhh-portrait-joy-well"
+                  onPointerDown={(e) => handleJoystickPointerDown(e, 'portrait')}
+                  onPointerMove={handleJoystickPointerMove}
+                  onPointerUp={handleJoystickPointerEnd}
+                  onPointerCancel={handleJoystickPointerEnd}
+                >
+                  <div ref={portraitKnobRef} className="vhh-portrait-joy-knob" />
+                </div>
+
+                <button
+                  ref={portraitActionBtnRef}
+                  type="button"
+                  className={`vhh-portrait-act-btn ${actionPressed ? 'is-lit' : ''} ${
+                    hud.targetKind ? 'is-ready' : ''
+                  }`}
+                  aria-label="Action Button"
+                  {...bindActionButton()}
+                >
+                  <span>{actionButtonLabel}</span>
+                </button>
+              </div>
+            )}
 
             {isPlaying && gameWon && (
               <div className="vhh-win-banner" role="status">
@@ -1221,10 +1692,76 @@ const ThemeSection = () => {
                 </Link>
               </div>
             )}
+
+            {isPlaying && (mobileMode === 'choose' || mobileMode === 'rotate-wait') && (
+              <div className="vhh-mobile-picker-backdrop" role="dialog" aria-modal="true">
+                <div className="vhh-mobile-picker-card">
+                  <div className="vhh-picker-header">
+                    <span className="vhh-picker-eyebrow">BE THE CHANGE</span>
+                    <button
+                      type="button"
+                      className="vhh-picker-close"
+                      onClick={() => exitPlayMode()}
+                      aria-label="Close game"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  {mobileMode === 'choose' ? (
+                    <>
+                      <h3 className="vhh-picker-title">CHOOSE HOW TO PLAY</h3>
+
+                      <button
+                        type="button"
+                        className="vhh-picker-option is-primary"
+                        onClick={chooseLandscapeMode}
+                      >
+                        <span className="vhh-opt-icon" aria-hidden="true">▭</span>
+                        <span className="vhh-opt-copy">
+                          <strong>SWITCH TO LANDSCAPE</strong>
+                          <small>Full Vidyut Game Boy console · full map view</small>
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="vhh-picker-option"
+                        onClick={choosePortraitZoomMode}
+                      >
+                        <span className="vhh-opt-icon" aria-hidden="true">▯</span>
+                        <span className="vhh-opt-copy">
+                          <strong>STAY IN PORTRAIT (ZOOM)</strong>
+                          <small>Close follow-camera · large joystick &amp; button below</small>
+                        </span>
+                      </button>
+                    </>
+                  ) : (
+                    <div className="vhh-rotate-wait-box">
+                      <div className="vhh-rotate-phone-icon" aria-hidden="true">📱</div>
+                      <h3 className="vhh-picker-title">ROTATE YOUR PHONE</h3>
+                      <p className="vhh-rotate-desc">
+                        Turn your phone sideways to play on the full-screen Vidyut Game Boy.
+                      </p>
+                      <button
+                        type="button"
+                        className="vhh-picker-option"
+                        onClick={choosePortraitZoomMode}
+                      >
+                        <span className="vhh-opt-copy">
+                          <strong>USE PORTRAIT ZOOM INSTEAD</strong>
+                          <small>Play right now without rotating</small>
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Bottom Scroll Guide (Fades cleanly out before unpinning into Highlights) */}
+        {/* Bottom Scroll Guide (Lifted Above the Pixel Runner Track) */}
         <div ref={scrollDockRef} className="vhh-scroll-dock" aria-hidden="true">
           <div className="vhh-scroll-head">
             <span className="vhh-scroll-arrow">↓</span>

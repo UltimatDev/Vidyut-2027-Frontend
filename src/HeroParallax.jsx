@@ -201,8 +201,7 @@ const HeroParallax = ({
   const titleLayerRef = useRef(null);
   const countdownLayerRef = useRef(null);
   const scrollCueRef = useRef(null);
-  const blankVeilRef = useRef(null);
-  const frontPlaneFadeRef = useRef(null);
+  const exitVeilRef = useRef(null);
   const fireLayerRef = useRef(null);
   const dockRef = useRef(null);
   const canvasRef = useRef(null);
@@ -242,7 +241,7 @@ const HeroParallax = ({
     seconds: '00',
   });
 
-  // Pause all Hero RAF loops when scrolled past runway or tab is hidden
+  // Pause Hero RAF loops when scrolled past runway or tab is hidden
   useEffect(() => {
     const el = runwayRef.current;
     if (!el || !('IntersectionObserver' in window)) return;
@@ -251,7 +250,7 @@ const HeroParallax = ({
       ([entry]) => {
         setIsHeroVisible(entry.isIntersecting);
       },
-      { threshold: 0, rootMargin: '120px 0px' }
+      { threshold: 0, rootMargin: '100px 0px' }
     );
 
     observer.observe(el);
@@ -436,7 +435,7 @@ const HeroParallax = ({
     };
   }, [shouldRunLoops]);
 
-  // Main 60fps Engine (completely halted when Hero is offscreen or tab hidden)
+  // Main 60fps Engine
   useEffect(() => {
     if (!shouldRunLoops) return;
 
@@ -458,14 +457,42 @@ const HeroParallax = ({
     const startTime = performance.now();
     let lastSvgFilterTime = 0;
 
+    // Cache initial mobile viewport height so mobile browser address-bar show/hide never causes layout jumps
+    const lockedMobileHeight = window.innerHeight;
+
     const tick = (now) => {
       const elapsed = (now - startTime) * 0.001;
       const vw = window.innerWidth;
-      const vh = window.innerHeight;
       const isMobile = vw <= 768;
+      const vh = isMobile ? lockedMobileHeight : window.innerHeight;
 
-      scrollCurrent.current += (scrollTarget.current - scrollCurrent.current) * 0.095;
+      // Responsive lerp: snappy enough to track flick-scrolls without lagging behind
+      const lerpFactor = isMobile ? 0.22 : 0.16;
+      scrollCurrent.current += (scrollTarget.current - scrollCurrent.current) * lerpFactor;
+      if (Math.abs(scrollTarget.current - scrollCurrent.current) < 0.001) {
+        scrollCurrent.current = scrollTarget.current;
+      }
       const p = scrollCurrent.current;
+
+      // Guaranteed exit floor so fast flick-scrolls never outrun the fade-to-black veil
+      const pExit = Math.max(p, scrollTarget.current * 0.92);
+
+      // Smooth cubic ease-in-out dissolve from p = 0.22 -> 0.98
+      const rawFade = Math.max(0, Math.min((pExit - 0.22) / 0.76, 1));
+      const smoothFade = rawFade * rawFade * (3 - 2 * rawFade);
+
+      if (exitVeilRef.current) {
+        exitVeilRef.current.style.opacity = `${smoothFade.toFixed(4)}`;
+      }
+      if (fireLayerRef.current) {
+        fireLayerRef.current.style.opacity = `${Math.max(0, 1 - smoothFade * 1.35).toFixed(4)}`;
+      }
+
+      // Skip inner parallax math once completely dissolved to black
+      if (smoothFade >= 0.999) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
 
       const cur = mouseCurrent.current;
       const tgt = mouseTarget.current;
@@ -480,8 +507,8 @@ const HeroParallax = ({
       const idleBreath = Math.sin(elapsed * 1.15);
       const idleSway = Math.cos(elapsed * 0.75);
 
-      // 1. Throttled SVG Heat Haze & Cloth Sway Turbulence (15fps, Desktop Only, Resting Hero)
-      if (!prefersReducedMotion && !isMobile && p < 0.25 && now - lastSvgFilterTime > 66) {
+      // 1. Throttled SVG Heat Haze & Cloth Sway Turbulence (Desktop Only, Resting Hero)
+      if (!prefersReducedMotion && !isMobile && p < 0.22 && now - lastSvgFilterTime > 66) {
         lastSvgFilterTime = now;
         if (turbulenceRef.current) {
           const bfX = 0.012 + Math.sin(elapsed * 1.4) * 0.003;
@@ -500,9 +527,9 @@ const HeroParallax = ({
 
       // 2. Sky & GPU Solar Corona Pulse
       if (skyRef.current) {
-        const skyY = p * 165 - cur.y * 10;
+        const skyY = p * 120 - cur.y * 10;
         const skyX = -cur.x * 14 + (isMobile ? 0 : idleSway * 4);
-        const skyScale = 1.08 + sunPulse * 0.018 - p * 0.07;
+        const skyScale = 1.06 + sunPulse * 0.015 - p * 0.05;
         skyRef.current.style.transform = `translate3d(${skyX.toFixed(1)}px, ${skyY.toFixed(
           1
         )}px, 0) scale(${skyScale.toFixed(3)})`;
@@ -511,15 +538,15 @@ const HeroParallax = ({
       if (sunPulseAuraRef.current) {
         sunPulseAuraRef.current.style.opacity = `${0.32 + sunPulse * 0.38}`;
         sunPulseAuraRef.current.style.transform = `translate3d(${-cur.x * 14}px, ${
-          p * 165
+          p * 120
         }px, 0) scale(${0.92 + sunPulse * 0.16})`;
       }
 
       // 3. Title Lockup
       if (titleLayerRef.current) {
-        const tY = p * 235;
-        const tScale = 1 - p * 0.13;
-        const tOpacity = Math.max(1 - p * 1.45, 0);
+        const tY = p * 165;
+        const tScale = 1 - p * 0.1;
+        const tOpacity = Math.max(1 - smoothFade * 1.35, 0);
         titleLayerRef.current.style.transform = `translate3d(${-cur.x * 5}px, ${tY.toFixed(
           1
         )}px, 0) scale(${tScale.toFixed(3)})`;
@@ -530,8 +557,8 @@ const HeroParallax = ({
       const mRotY = cur.x * 3.2 + idleSway * 0.5;
       const mRotX = -cur.y * 2.0;
       const mShiftX = cur.x * 10;
-      const mShiftY = p * -50 + idleBreath * 3.5 + cur.y * 5;
-      const mScale = 1.03 + p * 0.15;
+      const mShiftY = p * -38 + (isMobile ? 0 : idleBreath * 3.5) + cur.y * 5;
+      const mScale = 1.02 + p * 0.11;
       const scenePlaneTransform = isMobile
         ? `translate3d(0px, ${mShiftY.toFixed(1)}px, 0) scale(${mScale.toFixed(3)})`
         : `perspective(1200px) translate3d(${mShiftX.toFixed(1)}px, ${mShiftY.toFixed(
@@ -586,7 +613,7 @@ const HeroParallax = ({
 
       const seesawDeg =
         (prefersReducedMotion ? 0 : Math.sin(elapsed * 0.85) * 4.2) + cur.x * 4.5;
-      const orbitOpacity = Math.max(1 - p * 1.5, 0);
+      const orbitOpacity = Math.max(1 - smoothFade * 1.4, 0);
 
       if (orbitPlaneContainerRef.current) {
         orbitPlaneContainerRef.current.style.transformOrigin = `${cx}px ${cy}px`;
@@ -663,25 +690,13 @@ const HeroParallax = ({
       }
 
       if (countdownLayerRef.current) {
-        countdownLayerRef.current.style.transform = `translate3d(0, ${p * 95}px, 0)`;
-        countdownLayerRef.current.style.opacity = `${Math.max(1 - p * 1.85, 0)}`;
+        countdownLayerRef.current.style.transform = `translate3d(0, ${p * 75}px, 0)`;
+        countdownLayerRef.current.style.opacity = `${Math.max(1 - smoothFade * 1.6, 0)}`;
       }
 
       if (scrollCueRef.current) {
         const cueFade = Math.max(0, 1 - p * 6);
         scrollCueRef.current.style.opacity = `${cueFade}`;
-      }
-
-      // 6. Preserve Full Parallax for First 62% of Scroll, Then Dissolve Cleanly into ThemeSection
-      const veilOpacity = Math.max(0, Math.min((p - 0.62) / 0.36, 1));
-      if (blankVeilRef.current) {
-        blankVeilRef.current.style.opacity = `${veilOpacity}`;
-      }
-      if (frontPlaneFadeRef.current) {
-        frontPlaneFadeRef.current.style.opacity = `${Math.max(0, 1 - veilOpacity)}`;
-      }
-      if (fireLayerRef.current) {
-        fireLayerRef.current.style.opacity = `${Math.max(0, 1 - veilOpacity * 1.15)}`;
       }
 
       rafId = requestAnimationFrame(tick);
@@ -715,7 +730,16 @@ const HeroParallax = ({
       canvas.height = window.innerHeight;
     };
     setCanvasSize();
-    window.addEventListener('resize', setCanvasSize);
+
+    // Only resize canvas on horizontal orientation/width changes so mobile address-bar scroll doesn't reset/stutter
+    let lastWidth = window.innerWidth;
+    const handleResize = () => {
+      if (window.innerWidth !== lastWidth) {
+        lastWidth = window.innerWidth;
+        setCanvasSize();
+      }
+    };
+    window.addEventListener('resize', handleResize);
 
     class FlamePlume {
       constructor() {
@@ -726,7 +750,7 @@ const HeroParallax = ({
         this.y = initial
           ? canvas.height - Math.random() * (canvas.height * 0.14)
           : canvas.height + 40;
-        this.radius = Math.random() * (isMobile ? 48 : 62) + 30;
+        this.radius = Math.random() * (isMobile ? 42 : 62) + 28;
         this.speedY = Math.random() * 1.6 + 0.9;
         this.speedX = (Math.random() - 0.5) * 0.7;
         this.life = 1;
@@ -826,8 +850,8 @@ const HeroParallax = ({
       }
     }
 
-    const flameCount = isMobile ? 12 : Math.min(Math.floor(window.innerWidth / 22), 58);
-    const emberCount = isMobile ? 28 : Math.min(Math.floor(window.innerWidth / 11), 135);
+    const flameCount = isMobile ? 10 : Math.min(Math.floor(window.innerWidth / 22), 58);
+    const emberCount = isMobile ? 22 : Math.min(Math.floor(window.innerWidth / 11), 135);
 
     const flames = Array.from({ length: flameCount }, () => new FlamePlume());
     const embers = Array.from({ length: emberCount }, () => new Ember());
@@ -839,19 +863,19 @@ const HeroParallax = ({
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      if (scrollBoost < 0.96) {
+      if (scrollBoost < 0.88) {
         ctx.globalCompositeOperation = 'lighter';
 
         if (shockwaveBurstRef.current) {
           shockwaveBurstRef.current = false;
-          const burstSlice = isMobile ? 14 : 55;
+          const burstSlice = isMobile ? 10 : 55;
           embers.slice(0, burstSlice).forEach((e) => e.blastFromImpact());
         }
 
         if (figureEdgeBurstRef.current) {
           figureEdgeBurstRef.current = false;
-          const startIdx = isMobile ? 14 : 55;
-          const endIdx = isMobile ? 24 : 82;
+          const startIdx = isMobile ? 10 : 55;
+          const endIdx = isMobile ? 18 : 82;
           embers.slice(startIdx, endIdx).forEach((e) => e.spawnFromCharacterEdge());
         }
 
@@ -881,7 +905,7 @@ const HeroParallax = ({
     renderLoop();
     return () => {
       cancelAnimationFrame(animationFrameId);
-      window.removeEventListener('resize', setCanvasSize);
+      window.removeEventListener('resize', handleResize);
     };
   }, [shouldRunLoops]);
 
@@ -953,169 +977,166 @@ const HeroParallax = ({
         </defs>
       </svg>
 
-      {/* --- MAIN HERO PARALLAX RUNWAY --- */}
+      {/* --- UNIFIED HERO PARALLAX RUNWAY --- */}
       <section className="hero-scroll-runway" ref={runwayRef}>
-        {/* BACK STICKY TRACK (z-index: 1 — Renders BEHIND VidyutLogoBackdrop z-index: 3) */}
-        <div className="hero-sticky-track track-back">
-          <div className="hero-sticky-viewport viewport-back">
-            <div className={isActive ? 'hero-impact-rig' : ''} style={rigGateStyle}>
-              <div className={isActive ? 'hero-camera-rig' : ''}>
-                <div className={isActive ? 'parallax-layer-wrapper awaken-sky' : 'parallax-layer-wrapper'}>
-                  <div
-                    ref={skyRef}
-                    className="parallax-layer layer-sky"
-                    style={{ backgroundImage: `url(${skyImg})` }}
-                  />
-                  <div ref={sunPulseAuraRef} className="solar-corona-pulse" />
-                </div>
-
-                {isActive && <div className="superhero-impact-flash" />}
-
-                <div className={isActive ? 'parallax-layer-wrapper awaken-title' : 'parallax-layer-wrapper'}>
-                  <div ref={titleLayerRef} className="hero-poster-layout">
-                    <div className="vidyut-poster-lockup">
-                      <ScrambleSubtitle isHovered={isCharacterHovered} />
-                      <div className="vidyut-glitch-wrapper">
-                        <InteractiveVidyutTitle text="VIDYUT" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div ref={blankVeilRef} className="hero-blank-transition-veil" />
-          </div>
-        </div>
-
-        {/* FRONT STICKY TRACK (z-index: 4 — Renders IN FRONT OF VidyutLogoBackdrop z-index: 3) */}
-        <div className="hero-sticky-track track-front">
-          <div ref={frontPlaneFadeRef} className="hero-sticky-viewport viewport-front">
-            <div className={isActive ? 'hero-impact-rig' : ''} style={rigGateStyle}>
-              <div className={isActive ? 'hero-camera-rig' : ''}>
-                <div className={isActive ? 'parallax-layer-wrapper awaken-mountain' : 'parallax-layer-wrapper'}>
-                  <div
-                    ref={mountainRef}
-                    className="parallax-layer layer-mountain"
-                    style={{ backgroundImage: `url(${mountainTheyyamImg})` }}
-                  />
-                  <div
-                    ref={heatHazeLayerRef}
-                    className="parallax-layer layer-heat-haze"
-                    style={{ backgroundImage: `url(${mountainTheyyamImg})` }}
-                  />
-                </div>
-
-                <div ref={characterAuraRef} className="theyyam-hover-radiance" />
-
-                <div className={isActive ? 'parallax-layer-wrapper superhero-land-enter' : 'parallax-layer-wrapper'}>
-                  <div
-                    ref={characterLayerRef}
-                    className="parallax-layer layer-character-top layer-character-upper"
-                    style={{ backgroundImage: `url(${theyyamCharacterImg})` }}
-                  />
-                  <div
-                    ref={characterSkirtSwayRef}
-                    className="parallax-layer layer-character-top layer-character-skirt-sway"
-                    style={{ backgroundImage: `url(${theyyamCharacterImg})` }}
-                  />
-                </div>
-
+        <div className="hero-sticky-viewport">
+          <div className={isActive ? 'hero-impact-rig' : ''} style={rigGateStyle}>
+            <div className={isActive ? 'hero-camera-rig' : ''}>
+              {/* Layer 1: Sky & Solar Corona */}
+              <div className={isActive ? 'parallax-layer-wrapper awaken-sky' : 'parallax-layer-wrapper'}>
                 <div
-                  className="character-hover-hitbox"
-                  onMouseEnter={handleCharacterMouseEnter}
-                  onMouseLeave={handleCharacterMouseLeave}
-                  onTouchStart={handleCharacterMouseEnter}
-                  onTouchEnd={handleCharacterMouseLeave}
-                  aria-label="Theyyam Figure"
+                  ref={skyRef}
+                  className="parallax-layer layer-sky"
+                  style={{ backgroundImage: `url(${skyImg})` }}
                 />
-
-                <div className={isActive ? 'parallax-layer-wrapper layer-orbit-front awaken-orbit' : 'parallax-layer-wrapper layer-orbit-front'}>
-                  <div ref={orbitPlaneContainerRef} className="orbit-full-viewport-box">
-                    <svg ref={frontSvgRef} className="orbit-ring-svg">
-                      <path ref={frontRingRef} className="orbit-ellipse-front" />
-                      <path
-                        ref={frontCometTrailRef}
-                        className="orbit-comet-trail"
-                        filter="url(#orbitCometGlow)"
-                      />
-                      <circle
-                        ref={frontCometHeadRef}
-                        r="4"
-                        className="orbit-comet-head"
-                        filter="url(#orbitCometGlow)"
-                      />
-                    </svg>
-
-                    <div className="orbit-dates-stage">
-                      {ribbonChars.map((ch, idx) => (
-                        <span
-                          key={idx}
-                          ref={(el) => (ribbonCharRefs.current[idx] = el)}
-                          className={`cylinder-char ${ch === '•' ? 'orbit-dot' : ''}`}
-                        >
-                          {ch === ' ' ? '\u00A0' : ch}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div ref={fireLayerRef} className={isActive ? 'parallax-layer-wrapper awaken-fire' : 'parallax-layer-wrapper'}>
-                  <canvas ref={canvasRef} className="fire-embers-canvas" />
-                </div>
-
-                <div className={isActive ? 'parallax-layer-wrapper awaken-countdown' : 'parallax-layer-wrapper'}>
-                  <div ref={countdownLayerRef} className="hero-countdown-wrapper">
-                    <div
-                      ref={dockRef}
-                      className="countdown-liquid-strip"
-                      onMouseMove={handleDockMouseMove}
-                    >
-                      <div className="countdown-surface-sheen" />
-
-                      <div className="countdown-cell">
-                        <span className="countdown-value">{timeLeft.days}</span>
-                        <span className="countdown-label">DAYS</span>
-                      </div>
-
-                      <span className="countdown-divider" />
-
-                      <div className="countdown-cell">
-                        <span className="countdown-value">{timeLeft.hours}</span>
-                        <span className="countdown-label">HRS</span>
-                      </div>
-
-                      <span className="countdown-divider" />
-
-                      <div className="countdown-cell">
-                        <span className="countdown-value">{timeLeft.minutes}</span>
-                        <span className="countdown-label">MIN</span>
-                      </div>
-
-                      <span className="countdown-divider" />
-
-                      <div className="countdown-cell">
-                        <span className="countdown-value">{timeLeft.seconds}</span>
-                        <span className="countdown-label">SEC</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div ref={scrollCueRef} className="hero-scroll-cue-wrapper">
-                  <div className="hero-scroll-cue">
-                    <span className="scroll-cue-label">SCROLL</span>
-                    <div className="scroll-cue-track">
-                      <div className="scroll-cue-line" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="hero-bottom-fade" />
+                <div ref={sunPulseAuraRef} className="solar-corona-pulse" />
               </div>
+
+              {isActive && <div className="superhero-impact-flash" />}
+
+              {/* Layer 2: Subtitle + VIDYUT */}
+              <div className={isActive ? 'parallax-layer-wrapper awaken-title' : 'parallax-layer-wrapper'}>
+                <div ref={titleLayerRef} className="hero-poster-layout">
+                  <div className="vidyut-poster-lockup">
+                    <ScrambleSubtitle isHovered={isCharacterHovered} />
+                    <div className="vidyut-glitch-wrapper">
+                      <InteractiveVidyutTitle text="VIDYUT" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Layer 3: Mountain + Heat Haze */}
+              <div className={isActive ? 'parallax-layer-wrapper awaken-mountain' : 'parallax-layer-wrapper'}>
+                <div
+                  ref={mountainRef}
+                  className="parallax-layer layer-mountain"
+                  style={{ backgroundImage: `url(${mountainTheyyamImg})` }}
+                />
+                <div
+                  ref={heatHazeLayerRef}
+                  className="parallax-layer layer-heat-haze"
+                  style={{ backgroundImage: `url(${mountainTheyyamImg})` }}
+                />
+              </div>
+
+              <div ref={characterAuraRef} className="theyyam-hover-radiance" />
+
+              {/* Layer 4: Theyyam Character */}
+              <div className={isActive ? 'parallax-layer-wrapper superhero-land-enter' : 'parallax-layer-wrapper'}>
+                <div
+                  ref={characterLayerRef}
+                  className="parallax-layer layer-character-top layer-character-upper"
+                  style={{ backgroundImage: `url(${theyyamCharacterImg})` }}
+                />
+                <div
+                  ref={characterSkirtSwayRef}
+                  className="parallax-layer layer-character-top layer-character-skirt-sway"
+                  style={{ backgroundImage: `url(${theyyamCharacterImg})` }}
+                />
+              </div>
+
+              <div
+                className="character-hover-hitbox"
+                onMouseEnter={handleCharacterMouseEnter}
+                onMouseLeave={handleCharacterMouseLeave}
+                onTouchStart={handleCharacterMouseEnter}
+                onTouchEnd={handleCharacterMouseLeave}
+                aria-label="Theyyam Figure"
+              />
+
+              {/* Layer 5: Date Orbit + Comet */}
+              <div className={isActive ? 'parallax-layer-wrapper layer-orbit-front awaken-orbit' : 'parallax-layer-wrapper layer-orbit-front'}>
+                <div ref={orbitPlaneContainerRef} className="orbit-full-viewport-box">
+                  <svg ref={frontSvgRef} className="orbit-ring-svg">
+                    <path ref={frontRingRef} className="orbit-ellipse-front" />
+                    <path
+                      ref={frontCometTrailRef}
+                      className="orbit-comet-trail"
+                      filter="url(#orbitCometGlow)"
+                    />
+                    <circle
+                      ref={frontCometHeadRef}
+                      r="4"
+                      className="orbit-comet-head"
+                      filter="url(#orbitCometGlow)"
+                    />
+                  </svg>
+
+                  <div className="orbit-dates-stage">
+                    {ribbonChars.map((ch, idx) => (
+                      <span
+                        key={idx}
+                        ref={(el) => (ribbonCharRefs.current[idx] = el)}
+                        className={`cylinder-char ${ch === '•' ? 'orbit-dot' : ''}`}
+                      >
+                        {ch === ' ' ? '\u00A0' : ch}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Layer 6: Fire & Embers */}
+              <div ref={fireLayerRef} className={isActive ? 'parallax-layer-wrapper awaken-fire' : 'parallax-layer-wrapper'}>
+                <canvas ref={canvasRef} className="fire-embers-canvas" />
+              </div>
+
+              {/* Layer 7: Countdown */}
+              <div className={isActive ? 'parallax-layer-wrapper awaken-countdown' : 'parallax-layer-wrapper'}>
+                <div ref={countdownLayerRef} className="hero-countdown-wrapper">
+                  <div
+                    ref={dockRef}
+                    className="countdown-liquid-strip"
+                    onMouseMove={handleDockMouseMove}
+                  >
+                    <div className="countdown-surface-sheen" />
+
+                    <div className="countdown-cell">
+                      <span className="countdown-value">{timeLeft.days}</span>
+                      <span className="countdown-label">DAYS</span>
+                    </div>
+
+                    <span className="countdown-divider" />
+
+                    <div className="countdown-cell">
+                      <span className="countdown-value">{timeLeft.hours}</span>
+                      <span className="countdown-label">HRS</span>
+                    </div>
+
+                    <span className="countdown-divider" />
+
+                    <div className="countdown-cell">
+                      <span className="countdown-value">{timeLeft.minutes}</span>
+                      <span className="countdown-label">MIN</span>
+                    </div>
+
+                    <span className="countdown-divider" />
+
+                    <div className="countdown-cell">
+                      <span className="countdown-value">{timeLeft.seconds}</span>
+                      <span className="countdown-label">SEC</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Layer 8: Scroll Cue */}
+              <div ref={scrollCueRef} className="hero-scroll-cue-wrapper">
+                <div className="hero-scroll-cue">
+                  <span className="scroll-cue-label">SCROLL</span>
+                  <div className="scroll-cue-track">
+                    <div className="scroll-cue-line" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="hero-bottom-fade" />
             </div>
           </div>
+
+          {/* Single Unified Exit Veil (Smoothly fades entire Hero to #050101 on scroll) */}
+          <div ref={exitVeilRef} className="hero-exit-veil" />
         </div>
       </section>
     </div>

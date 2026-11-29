@@ -1,28 +1,22 @@
 {
   "prefix": "BE THE",
   "word": "CHANGE",
-  "paragraph": "Drop your Vidyut '27 theme paragraph here. Keep it around two to three punchy lines so it balances naturally beside the handheld without crowding the viewport.",
+  "paragraph": "Every spark starts small. Vidyut '27 brings builders, artists, and challengers together for three days of ideas that outlast the stage—starting right here.",
   "gameEyebrow": "INTERACTIVE EDITION",
   "gameCtaTitle": "PLAY OUR GAME",
-  "gameCtaSubtitle": "Restore the town before the air runs out",
+  "gameCtaSubtitle": "Clear the smog and restore the town before the air runs out",
   "resumeCtaTitle": "RESUME GAME",
   "dates": "22–24 JAN 2027 · AMRITA VISHWA VIDYAPEETHAM",
   "exitLabel": "EXIT",
   "controlsHint": "WASD / ARROWS · SPACE TO ACT · ESC TO EXIT",
-  "mobileControlsHint": "USE HANDHELD D-PAD + A BUTTON",
+  "mobileControlsHint": "TAP TO PLAY · LANDSCAPE OR PORTRAIT ZOOM",
   "winMessage": "SEE YOU AT VIDYUT 22–24 JAN",
   "registerLabel": "REGISTER",
   "registerLink": "/register",
   "deviceAssets": {
-    "useCustomRenders": false,
-    "bodyWebp": "/handheld/handheld-body.webp",
-    "glassWebp": "/handheld/handheld-glass.webp",
-    "shadowWebp": "/handheld/handheld-shadow.webp",
-    "screenHole": {
-      "left": 18,
-      "top": 12,
-      "width": 64,
-      "height": 76
-    }
+    "consoleWebp": "/handheld/console.webp",
+    "joystickInnerWebp": "/handheld/joystick-inner.webp",
+    "joystickOuterWebp": "/handheld/joystick-outer.webp",
+    "actionButtonWebp": "/handheld/action-button.webp"
   }
 }
