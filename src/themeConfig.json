@@ -1,12 +1,28 @@
 {
   "prefix": "BE THE",
   "word": "CHANGE",
-  "gameSrc": "/BE_THE_CHANGE_GAME_v2.html",
-  "playCta": "PLAY",
-  "desktopHint": "WASD / ARROWS · SPACE TO ACT · ESC TO EXIT",
-  "mobileHint": "TAP TO PLAY FULLSCREEN · JOYSTICK + A",
+  "paragraph": "Drop your Vidyut '27 theme paragraph here. Keep it around two to three punchy lines so it balances naturally beside the handheld without crowding the viewport.",
+  "gameEyebrow": "INTERACTIVE EDITION",
+  "gameCtaTitle": "PLAY OUR GAME",
+  "gameCtaSubtitle": "Restore the town before the air runs out",
+  "resumeCtaTitle": "RESUME GAME",
+  "dates": "22–24 JAN 2027 · AMRITA VISHWA VIDYAPEETHAM",
   "exitLabel": "EXIT",
+  "controlsHint": "WASD / ARROWS · SPACE TO ACT · ESC TO EXIT",
+  "mobileControlsHint": "USE HANDHELD D-PAD + A BUTTON",
   "winMessage": "SEE YOU AT VIDYUT 22–24 JAN",
   "registerLabel": "REGISTER",
-  "registerLink": "/register"
+  "registerLink": "/register",
+  "deviceAssets": {
+    "useCustomRenders": false,
+    "bodyWebp": "/handheld/handheld-body.webp",
+    "glassWebp": "/handheld/handheld-glass.webp",
+    "shadowWebp": "/handheld/handheld-shadow.webp",
+    "screenHole": {
+      "left": 18,
+      "top": 12,
+      "width": 64,
+      "height": 76
+    }
+  }
 }

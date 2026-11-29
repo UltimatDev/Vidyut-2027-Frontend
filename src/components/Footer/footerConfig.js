@@ -5,9 +5,8 @@ export const FOOTER_CONFIG = {
   copyrightText: '© 2027 - Vidyut, Amrita Vishwa Vidyapeetham',
   socials: [
     { name: 'Instagram', href: 'https://instagram.com/vidyutmultifest', icon: 'instagram' },
-    { name: 'WhatsApp', href: 'https://wa.me/', icon: 'whatsapp' },
-    { name: 'Facebook', href: 'https://facebook.com/', icon: 'facebook' },
-    { name: 'LinkedIn', href: 'https://linkedin.com/', icon: 'linkedin' },
+    { name: 'Facebook', href: 'https://www.facebook.com/Vidyut.Multifest/', icon: 'facebook' },
+    { name: 'LinkedIn', href: 'https://www.linkedin.com/company/vidyut-amrita/', icon: 'linkedin' },
   ],
   linkColumns: [
     [
