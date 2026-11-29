@@ -4,6 +4,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { DEFAULT_REVEL_LINEUP } from "./revelLineupConfig";
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 // ============================================================================
 // LAYOUT CONFIG
@@ -12,8 +13,8 @@ export const LINEUP_CARD_DIMENSIONS = {
   panelWidth: "min(82vw, 900px)",
   stageHeight: "clamp(320px, 48vh, 450px)",
   cardWidth: "clamp(215px, 19.5vw, 280px)",
-  mobileCardWidth: "156px",
-  mobileStageHeight: "225px",
+  mobileCardWidth: "162px",
+  mobileStageHeight: "228px",
   cardSpreadPercent: 76,
   cardDeckScale: 1,
 };
@@ -81,7 +82,7 @@ function PerformerSilhouette({ index }) {
 }
 
 export default function RevelCRTStage({
-  droneSrc = "/drone_8s.mp4",
+  droneSrc = "/drone_8s_web.mp4",
   preloadedDroneUrl = null,
   loopSrc = "/loop_video.mp4",
   lineup = DEFAULT_REVEL_LINEUP,
@@ -136,7 +137,7 @@ export default function RevelCRTStage({
     });
   }, [activeDayIdx]);
 
-  // 1. Adopt preloaded Blob URL immediately, or lazy-fetch if mounted standalone
+  // 1. Adopt preloaded Blob URL immediately, or lazy-fetch 1800px before viewport
   useEffect(() => {
     if (preloadedDroneUrl) {
       setDroneBlobUrl(preloadedDroneUrl);
@@ -154,21 +155,22 @@ export default function RevelCRTStage({
           observer.disconnect();
         }
       },
-      { rootMargin: "900px 0px" }
+      { rootMargin: "1800px 0px" }
     );
 
     observer.observe(section);
     return () => observer.disconnect();
   }, [preloadedDroneUrl, shouldLoadMedia]);
 
-  // 2. Fallback fetch only if preloadedDroneUrl wasn't supplied
+  // 2. Fetch optimized MP4 into a Blob with AbortController cleanup
   useEffect(() => {
     if (preloadedDroneUrl || !shouldLoadMedia || !droneSrc) return;
 
     let active = true;
     let createdUrl = null;
+    const controller = new AbortController();
 
-    fetch(droneSrc)
+    fetch(droneSrc, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.blob();
@@ -181,15 +183,20 @@ export default function RevelCRTStage({
           return createdUrl;
         });
       })
-      .catch((err) => console.error("Drone video preload error:", err));
+      .catch((err) => {
+        if (err.name !== "AbortError") {
+          console.error("Drone video preload error:", err);
+        }
+      });
 
     return () => {
       active = false;
+      controller.abort();
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
   }, [preloadedDroneUrl, shouldLoadMedia, droneSrc]);
 
-  // 3. ScrollTrigger Timeline
+  // 3. ScrollTrigger Timeline + Navbar Jump Handler
   useEffect(() => {
     const section = sectionRef.current;
     const bgSlot = bgVideoSlotRef.current;
@@ -228,24 +235,28 @@ export default function RevelCRTStage({
       return;
     }
 
+    const isMobileViewport = window.innerWidth <= 768;
+    const seekThreshold = isMobileViewport ? 0.028 : 0.012;
+
     let isSeeking = false;
     let targetTime = 0;
     let rafId = null;
     let isInView = false;
     let isLoopActiveInView = false;
+    let activeScrollTrigger = null;
 
     const syncFrame = () => {
       if (!isInView) {
         rafId = null;
         return;
       }
-      if (!isSeeking && Math.abs(droneVideo.currentTime - targetTime) > 0.01) {
+      if (
+        !isSeeking &&
+        !droneVideo.seeking &&
+        Math.abs(droneVideo.currentTime - targetTime) > seekThreshold
+      ) {
         isSeeking = true;
-        if (typeof droneVideo.fastSeek === "function") {
-          droneVideo.fastSeek(targetTime);
-        } else {
-          droneVideo.currentTime = targetTime;
-        }
+        droneVideo.currentTime = targetTime;
       }
       rafId = requestAnimationFrame(syncFrame);
     };
@@ -272,6 +283,27 @@ export default function RevelCRTStage({
     );
     visibilityObserver.observe(section);
 
+    // Allow Navbar "REVEL" item to jump straight to the cards stage
+    const scrollToCardsStage = () => {
+      if (activeScrollTrigger) {
+        const { start, end } = activeScrollTrigger;
+        const cardsTargetY = start + (end - start) * 0.68;
+        window.scrollTo({ top: cardsTargetY, behavior: "smooth" });
+      } else if (stageCards) {
+        stageCards.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    };
+
+    window.scrollToRevelCards = scrollToCardsStage;
+    window.addEventListener("revel:jump-to-cards", scrollToCardsStage);
+
+    const handleHashJump = () => {
+      if (window.location.hash === "#revel-cards" || window.location.hash === "#revel") {
+        scrollToCardsStage();
+      }
+    };
+    window.addEventListener("hashchange", handleHashJump);
+
     const mm = gsap.matchMedia();
 
     const buildTimeline = () => {
@@ -290,7 +322,7 @@ export default function RevelCRTStage({
         (context) => {
           const { isMobile } = context.conditions;
           const playhead = { time: 0 };
-          let channelState = "drone"; // "drone" | "loop"
+          let channelState = "drone";
           let switchTween = null;
 
           const resetCrtOverlay = () => {
@@ -299,7 +331,7 @@ export default function RevelCRTStage({
             gsap.set(crtStatic, { opacity: 0 });
           };
 
-          const runCrtChannelSwitch = (toChannel, { animate = true } = {}) => {
+          const runCrtChannelSwitch = (toChannel) => {
             if (channelState === toChannel) {
               if (toChannel === "loop" && loopVideo.paused) {
                 loopVideo.play().catch(() => {});
@@ -311,18 +343,6 @@ export default function RevelCRTStage({
 
             if (switchTween) switchTween.kill();
             resetCrtOverlay();
-
-            if (!animate) {
-              gsap.set(loopVideo, { opacity: toChannel === "loop" ? 1 : 0 });
-              gsap.set(crtScanlines, { opacity: toChannel === "loop" ? 1 : 0 });
-              gsap.set(crtStatic, { opacity: toChannel === "loop" ? 0.06 : 0 });
-              if (toChannel === "loop") {
-                loopVideo.play().catch(() => {});
-              } else if (!loopVideo.paused) {
-                loopVideo.pause();
-              }
-              return;
-            }
 
             if (toChannel === "loop") {
               loopVideo.currentTime = 0;
@@ -340,12 +360,8 @@ export default function RevelCRTStage({
 
             switchTween
               .to(crtScanlines, { opacity: 1, duration: 0.14, ease: "power2.out" }, 0)
-              .to(crtStatic, { opacity: 0.45, duration: 0.14, ease: "power1.in" }, 0.02)
-              .to(
-                [shutterTop, shutterBottom],
-                { scaleY: 1, duration: 0.22, ease: "power3.in" },
-                0
-              )
+              .to(crtStatic, { opacity: isMobile ? 0.22 : 0.45, duration: 0.14, ease: "power1.in" }, 0.02)
+              .to([shutterTop, shutterBottom], { scaleY: 1, duration: 0.22, ease: "power3.in" }, 0)
               .to(
                 crtBeam,
                 { autoAlpha: 1, scaleX: 1, scaleY: 1, duration: 0.12, ease: "power2.out" },
@@ -358,11 +374,7 @@ export default function RevelCRTStage({
                 { scaleX: 1.05, scaleY: 0.2, autoAlpha: 0, duration: 0.18, ease: "power2.out" },
                 0.37
               )
-              .to(
-                [shutterTop, shutterBottom],
-                { scaleY: 0, duration: 0.24, ease: "power3.out" },
-                0.31
-              )
+              .to([shutterTop, shutterBottom], { scaleY: 0, duration: 0.24, ease: "power3.out" }, 0.31)
               .to(
                 crtStatic,
                 { opacity: toChannel === "loop" ? 0.06 : 0, duration: 0.2, ease: "power2.out" },
@@ -375,9 +387,9 @@ export default function RevelCRTStage({
           gsap.set(loopVideo, { opacity: 0 });
           resetCrtOverlay();
           gsap.set(multiplyLayer, { autoAlpha: 1 });
-          gsap.set(lettersContainer, { scale: 1, transformOrigin: "50% 72%" });
+          gsap.set(lettersContainer, { scale: 1, transformOrigin: "50% 62%" });
           gsap.set(glowLayer, { autoAlpha: 1 });
-          gsap.set(glowContainer, { scale: 1, transformOrigin: "50% 72%" });
+          gsap.set(glowContainer, { scale: 1, transformOrigin: "50% 62%" });
           if (scrollCue) gsap.set(scrollCue, { autoAlpha: 0.85, y: 0 });
 
           gsap.set(stackLayer, { autoAlpha: 0, y: 0 });
@@ -424,9 +436,9 @@ export default function RevelCRTStage({
             scrollTrigger: {
               trigger: section,
               start: "top top",
-              end: isMobile ? "+=480%" : "+=550%",
+              end: isMobile ? "+=440%" : "+=550%",
               pin: true,
-              scrub: isMobile ? 0.75 : 0.65,
+              scrub: isMobile ? 0.9 : 0.65,
               anticipatePin: 1,
               invalidateOnRefresh: true,
               onUpdate: (self) => {
@@ -436,17 +448,18 @@ export default function RevelCRTStage({
                 });
 
                 if (self.progress >= 0.56 && self.progress <= 0.94) {
-                  runCrtChannelSwitch("loop", { animate: true });
+                  runCrtChannelSwitch("loop");
                 } else if (self.progress < 0.52) {
-                  runCrtChannelSwitch("drone", { animate: true });
+                  runCrtChannelSwitch("drone");
                 } else if (self.progress > 0.94) {
-                  // Allow seamless re-entry into loop playback when scrolling back up
                   channelState = "drone";
                   isLoopActiveInView = false;
                 }
               },
             },
           });
+
+          activeScrollTrigger = tl.scrollTrigger;
 
           // 1. Outlined staggered REVEL assembly
           chars.forEach((el, index) => {
@@ -471,7 +484,7 @@ export default function RevelCRTStage({
           tl.to(
             lettersContainer,
             {
-              scale: isMobile ? 55 : 75,
+              scale: isMobile ? 48 : 75,
               ease: "expo.in",
               duration: 0.9,
             },
@@ -480,7 +493,7 @@ export default function RevelCRTStage({
           tl.to(
             glowContainer,
             {
-              scale: isMobile ? 55 : 75,
+              scale: isMobile ? 48 : 75,
               ease: "expo.in",
               duration: 0.9,
             },
@@ -556,7 +569,7 @@ export default function RevelCRTStage({
             stageCards,
             {
               autoAlpha: 0,
-              y: isMobile ? 20 : 26,
+              y: isMobile ? 18 : 26,
             },
             {
               autoAlpha: 1,
@@ -570,7 +583,7 @@ export default function RevelCRTStage({
           // 5. Hold docked stage briefly
           tl.to({}, { duration: 1.15 });
 
-          // 6. Clean handoff into the next section (keep bgSlot visible so re-entry from below is instant)
+          // 6. Clean handoff into the next section
           tl.addLabel("parallaxExit");
           tl.to(
             stageCards,
@@ -595,6 +608,7 @@ export default function RevelCRTStage({
 
           return () => {
             if (switchTween) switchTween.kill();
+            activeScrollTrigger = null;
           };
         }
       );
@@ -611,13 +625,16 @@ export default function RevelCRTStage({
     return () => {
       droneVideo.removeEventListener("seeked", onSeeked);
       visibilityObserver.disconnect();
+      window.removeEventListener("revel:jump-to-cards", scrollToCardsStage);
+      window.removeEventListener("hashchange", handleHashJump);
+      delete window.scrollToRevelCards;
       if (rafId) cancelAnimationFrame(rafId);
       mm.revert();
     };
   }, [droneBlobUrl]);
 
   return (
-    <div className="revel-crt-wrapper">
+    <div id="revel-section" className="revel-crt-wrapper">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap');
 
@@ -719,6 +736,9 @@ export default function RevelCRTStage({
           position: relative;
           z-index: 2;
           display: flex;
+          justify-content: center;
+          max-width: 100%;
+          padding: 0 12px;
           gap: clamp(0.4rem, 1.5vw, 1.8rem);
           font-family: 'Syne', sans-serif;
           font-weight: 800;
@@ -1134,26 +1154,36 @@ export default function RevelCRTStage({
         }
 
         @media (max-width: 768px) {
+          .revel-letters-box {
+            font-size: clamp(2.55rem, 15.2vw, 4.35rem);
+            gap: clamp(0.18rem, 1.1vw, 0.5rem);
+            padding: 0 8px;
+          }
+
+          .revel-glow-char {
+            -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.92);
+          }
+
           .revel-stack-row:nth-child(even) {
             display: none;
           }
 
           .revel-stack-track {
-            font-size: 3.4rem;
+            font-size: 3.1rem;
           }
 
           .revel-center-vignette {
             background: radial-gradient(
-              ellipse 90% 72% at 50% 50%,
-              rgba(3, 3, 5, 0.92) 0%,
-              rgba(3, 3, 5, 0.68) 62%,
-              rgba(3, 3, 5, 0.24) 100%
+              ellipse 92% 74% at 50% 50%,
+              rgba(3, 3, 5, 0.94) 0%,
+              rgba(3, 3, 5, 0.72) 62%,
+              rgba(3, 3, 5, 0.25) 100%
             );
           }
 
           .revel-deck-panel {
             width: 94vw;
-            padding: 8px 0 12px;
+            padding: 6px 0 10px;
             gap: 12px;
           }
 
@@ -1167,42 +1197,61 @@ export default function RevelCRTStage({
             border-radius: 14px;
           }
 
+          .revel-lineup-card:not(.is-active) {
+            opacity: 0.16 !important;
+          }
+
           .revel-card-title {
-            font-size: 1.1rem;
+            font-size: 1.08rem;
           }
 
           .revel-card-date-num {
-            font-size: 1.55rem;
+            font-size: 1.5rem;
           }
 
           .revel-deck-nav-btn {
             width: 32px;
             height: 32px;
             font-size: 0.95rem;
+            left: 2px !important;
+            right: auto;
+          }
+
+          .revel-deck-nav-btn[aria-label="Next day"] {
+            left: auto !important;
+            right: 2px !important;
           }
 
           .revel-channel-bar {
-            width: 100%;
-            max-width: 360px;
+            width: auto;
+            max-width: 92vw;
             justify-content: center;
-            flex-wrap: wrap;
-            border-radius: 16px;
-            padding: 6px 10px;
-            gap: 6px 10px;
+            flex-wrap: nowrap;
+            border-radius: 999px;
+            padding: 5px 7px 5px 11px;
+            gap: 8px;
           }
 
           .revel-live-tag {
-            font-size: 0.6rem;
+            font-size: 0.56rem;
+            letter-spacing: 0.12em;
+            gap: 5px;
+          }
+
+          .revel-day-pills {
+            gap: 4px;
           }
 
           .revel-day-pill {
-            padding: 4px 10px;
-            font-size: 0.68rem;
+            padding: 4px 8px;
+            font-size: 0.62rem;
+            letter-spacing: 0.08em;
           }
         }
       `}</style>
 
       <section
+        id="revel-cards"
         ref={sectionRef}
         style={{
           position: "relative",

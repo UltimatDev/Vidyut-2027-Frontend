@@ -6,7 +6,7 @@ import * as THREE from "three";
 import "./ArcShowcaseSection.css";
 
 /* =========================================================
-   1. R3F + DREI DYNAMIC PATROL & POINTER-LOCK DRONE
+   1. R3F WIREFRAME DRONE (DESKTOP ONLY FOR MOBILE SPEED)
    ========================================================= */
 const WireframeDroneMesh = ({ pointerRef, isTrackingRef, onModeChange }) => {
   const droneGroupRef = useRef(null);
@@ -28,14 +28,12 @@ const WireframeDroneMesh = ({ pointerRef, isTrackingRef, onModeChange }) => {
 
     rotorRefs.current.forEach((rotor, i) => {
       if (rotor) {
-        rotor.rotation.y += delta * (i % 2 === 0 ? 24 : -24);
+        rotor.rotation.y += delta * (i % 2 === 0 ? 22 : -22);
       }
     });
 
     if (scannerRingRef.current) {
-      scannerRingRef.current.rotation.z = t * (isTracking ? 2.4 : 0.8);
-      const pulse = 1 + Math.sin(t * (isTracking ? 6 : 2.5)) * 0.06;
-      scannerRingRef.current.scale.set(pulse, pulse, 1);
+      scannerRingRef.current.rotation.z = t * (isTracking ? 2.2 : 0.7);
     }
 
     if (droneGroupRef.current) {
@@ -47,17 +45,17 @@ const WireframeDroneMesh = ({ pointerRef, isTrackingRef, onModeChange }) => {
 
       if (isTracking) {
         const { x, y } = pointerRef.current;
-        targetPosX = x * 0.28;
-        targetPosY = y * 0.2;
-        targetRotY = x * 0.78;
-        targetRotX = 0.2 - y * 0.48;
-        targetRotZ = -x * 0.28;
+        targetPosX = x * 0.24;
+        targetPosY = y * 0.16;
+        targetRotY = x * 0.72;
+        targetRotX = 0.2 - y * 0.42;
+        targetRotZ = -x * 0.24;
       } else {
-        targetPosX = Math.sin(t * 1.15) * 0.34;
-        targetPosY = Math.sin(t * 2.3) * 0.14;
-        targetRotY = Math.sin(t * 1.15) * 0.55;
-        targetRotX = 0.24 + Math.cos(t * 1.7) * 0.14;
-        targetRotZ = -Math.cos(t * 1.15) * 0.22;
+        targetPosX = Math.sin(t * 1.1) * 0.28;
+        targetPosY = Math.sin(t * 2.2) * 0.1;
+        targetRotY = Math.sin(t * 1.1) * 0.48;
+        targetRotX = 0.24 + Math.cos(t * 1.6) * 0.12;
+        targetRotZ = -Math.cos(t * 1.1) * 0.18;
       }
 
       const lerpFactor = isTracking ? 0.1 : 0.045;
@@ -91,11 +89,11 @@ const WireframeDroneMesh = ({ pointerRef, isTrackingRef, onModeChange }) => {
 
     if (headEyeRef.current) {
       const eyeTargetX = isTracking
-        ? pointerRef.current.x * 0.16
-        : Math.sin(t * 2.2) * 0.12;
+        ? pointerRef.current.x * 0.15
+        : Math.sin(t * 2.0) * 0.11;
       const eyeTargetY = isTracking
-        ? pointerRef.current.y * 0.12
-        : Math.cos(t * 1.6) * 0.06;
+        ? pointerRef.current.y * 0.11
+        : Math.cos(t * 1.5) * 0.05;
 
       headEyeRef.current.position.x = THREE.MathUtils.lerp(
         headEyeRef.current.position.x,
@@ -118,7 +116,7 @@ const WireframeDroneMesh = ({ pointerRef, isTrackingRef, onModeChange }) => {
   ];
 
   return (
-    <Float speed={2.8} rotationIntensity={0.25} floatIntensity={0.5}>
+    <Float speed={2.5} rotationIntensity={0.2} floatIntensity={0.45}>
       <group ref={droneGroupRef} scale={0.76}>
         <mesh>
           <octahedronGeometry args={[0.62, 1]} />
@@ -132,11 +130,11 @@ const WireframeDroneMesh = ({ pointerRef, isTrackingRef, onModeChange }) => {
 
         <group position={[0, -0.04, 0.52]}>
           <mesh ref={scannerRingRef}>
-            <torusGeometry args={[0.23, 0.026, 12, 24]} />
+            <torusGeometry args={[0.23, 0.026, 10, 20]} />
             <meshBasicMaterial color="#FFFFFF" wireframe />
           </mesh>
           <mesh ref={headEyeRef} position={[0, 0, 0.05]}>
-            <sphereGeometry args={[0.1, 12, 12]} />
+            <sphereGeometry args={[0.1, 10, 10]} />
             <meshBasicMaterial color="#FB2576" wireframe />
           </mesh>
         </group>
@@ -153,7 +151,7 @@ const WireframeDroneMesh = ({ pointerRef, isTrackingRef, onModeChange }) => {
         {rotorPositions.map((pos, idx) => (
           <group key={idx} position={pos}>
             <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.38, 0.02, 8, 24]} />
+              <torusGeometry args={[0.38, 0.02, 8, 20]} />
               <meshBasicMaterial color="#FB2576" wireframe />
             </mesh>
             <mesh
@@ -170,21 +168,18 @@ const WireframeDroneMesh = ({ pointerRef, isTrackingRef, onModeChange }) => {
   );
 };
 
-const CenterDroneStage = ({ pointerRef, isVisible }) => {
+const CenterDroneStage = ({ pointerRef, isInViewport }) => {
   const [isTracking, setIsTracking] = useState(false);
   const isTrackingRef = useRef(false);
 
   return (
-    <div
-      className={`center-drone-stage ${isVisible ? "is-revealed" : ""}`}
-      style={{ "--stagger-delay": "520ms" }}
-      aria-hidden="true"
-    >
+    <div className="center-drone-stage" aria-hidden="true">
       <div className="drone-canvas-box">
         <Canvas
+          frameloop={isInViewport ? "always" : "never"}
           camera={{ position: [0, 0.55, 4.7], fov: 45 }}
           dpr={[1, 1.5]}
-          gl={{ alpha: true, antialias: true }}
+          gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
         >
           <Suspense fallback={null}>
             <WireframeDroneMesh
@@ -205,19 +200,12 @@ const CenterDroneStage = ({ pointerRef, isVisible }) => {
 /* =========================================================
    2. STREET-SIGN BANNER
    ========================================================= */
-const StreetSignBanner = ({
-  label,
-  isFlipped = false,
-  isActive = false,
-  isVisible = false,
-  staggerDelay = "140ms",
-}) => {
+const StreetSignBanner = ({ label, isFlipped = false, isActive = false }) => {
   return (
     <div
       className={`street-sign-header ${isFlipped ? "is-flipped" : ""} ${
         isActive ? "is-active" : ""
-      } ${isVisible ? "is-revealed" : ""}`}
-      style={{ "--stagger-delay": staggerDelay }}
+      }`}
     >
       <span className="sign-slash slash-1" />
       <span className="sign-slash slash-2" />
@@ -229,85 +217,104 @@ const StreetSignBanner = ({
 };
 
 /* =========================================================
-   3. 3D COMET TILT POSTER CARD
+   3. 3D COMET TILT CARD (WITH CLEAN FALLBACK & SCROLL-SAFE)
    ========================================================= */
-const CometTiltCard = ({
-  item,
-  side,
-  isArcHovered,
-  isVisible,
-  staggerDelay = "280ms",
-}) => {
+const CometTiltCard = ({ item, side, isArcHovered }) => {
+  const hitboxRef = useRef(null);
   const cardRef = useRef(null);
-  const touchMovedRef = useRef(false);
-  const defaultRotateY = side === "left" ? 13 : -13;
-  const defaultRotateX = 5;
+  const sheenRef = useRef(null);
+  const [isInteracting, setIsInteracting] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
 
-  const [tilt, setTilt] = useState({
-    rotateX: defaultRotateX,
-    rotateY: defaultRotateY,
+  useEffect(() => {
+    setImgFailed(false);
+  }, [item.id, item.image]);
+
+  const defaultRotateY = side === "left" ? 10 : -10;
+  const defaultRotateX = 4;
+
+  const animStateRef = useRef({
+    currX: defaultRotateX,
+    currY: defaultRotateY,
+    currScale: 1,
+    targetX: defaultRotateX,
+    targetY: defaultRotateY,
+    targetScale: 1,
     glareX: 50,
     glareY: 50,
-    isPointerOver: false,
   });
 
-  const updateTiltFromClientXY = (clientX, clientY) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+  useEffect(() => {
+    let rafId = null;
 
-    const tiltX = (0.5 - y) * 24;
-    const tiltY = (x - 0.5) * 28;
+    const tick = () => {
+      const s = animStateRef.current;
+      const ease = 0.14;
 
-    setTilt({
-      rotateX: tiltX,
-      rotateY: tiltY,
-      glareX: x * 100,
-      glareY: y * 100,
-      isPointerOver: true,
-    });
-  };
+      s.currX += (s.targetX - s.currX) * ease;
+      s.currY += (s.targetY - s.currY) * ease;
+      s.currScale += (s.targetScale - s.currScale) * ease;
 
-  const resetTilt = () => {
-    setTilt({
-      rotateX: defaultRotateX,
-      rotateY: defaultRotateY,
-      glareX: 50,
-      glareY: 50,
-      isPointerOver: false,
-    });
-  };
+      if (cardRef.current) {
+        cardRef.current.style.transform = `rotateX(${s.currX.toFixed(
+          2
+        )}deg) rotateY(${s.currY.toFixed(2)}deg) scale3d(${s.currScale.toFixed(
+          3
+        )}, ${s.currScale.toFixed(3)}, 1)`;
+      }
 
-  const handlePointerDown = (e) => {
-    touchMovedRef.current = false;
-    updateTiltFromClientXY(e.clientX, e.clientY);
-  };
+      if (sheenRef.current) {
+        sheenRef.current.style.background = `radial-gradient(circle at ${s.glareX.toFixed(
+          1
+        )}% ${s.glareY.toFixed(1)}%, rgba(251, 37, 118, 0.26), transparent 65%)`;
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  useEffect(() => {
+    if (!isInteracting) {
+      animStateRef.current.targetScale = isArcHovered ? 1.03 : 1;
+    }
+  }, [isArcHovered, isInteracting]);
 
   const handlePointerMove = (e) => {
-    if (e.pointerType === "touch") {
-      touchMovedRef.current = true;
-    }
-    updateTiltFromClientXY(e.clientX, e.clientY);
+    // Only tilt via hover on mouse/pen so mobile touch scrolls effortlessly
+    if (e.pointerType === "touch" || !hitboxRef.current) return;
+    setIsInteracting(true);
+
+    const rect = hitboxRef.current.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+
+    animStateRef.current.targetY = (x - 0.5) * 24;
+    animStateRef.current.targetX = (0.5 - y) * 20;
+    animStateRef.current.targetScale = 1.03;
+    animStateRef.current.glareX = x * 100;
+    animStateRef.current.glareY = y * 100;
   };
 
-  const handlePointerUp = () => {
-    resetTilt();
+  const resetHitboxTilt = () => {
+    setIsInteracting(false);
+    animStateRef.current.targetX = defaultRotateX;
+    animStateRef.current.targetY = defaultRotateY;
+    animStateRef.current.targetScale = isArcHovered ? 1.03 : 1;
+    animStateRef.current.glareX = 50;
+    animStateRef.current.glareY = 50;
   };
 
-  const handleCardClick = (e) => {
-    if (touchMovedRef.current) {
-      e.preventDefault();
-      touchMovedRef.current = false;
-    }
-  };
-
-  const isHighlighted = tilt.isPointerOver || isArcHovered;
+  const isHighlighted = isInteracting || isArcHovered;
 
   return (
     <div
-      className={`comet-perspective-wrapper ${isVisible ? "is-revealed" : ""}`}
-      style={{ "--stagger-delay": staggerDelay }}
+      ref={hitboxRef}
+      className="comet-perspective-wrapper"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={resetHitboxTilt}
     >
       <a
         ref={cardRef}
@@ -315,33 +322,29 @@ const CometTiltCard = ({
         className={`comet-card ${side === "right" ? "is-right" : "is-left"} ${
           isHighlighted ? "is-highlighted" : ""
         }`}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerLeave={resetTilt}
-        onPointerCancel={resetTilt}
-        onClick={handleCardClick}
-        style={{
-          transform: `rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg) ${
-            isHighlighted ? "scale3d(1.035, 1.035, 1.035)" : "scale3d(1, 1, 1)"
-          }`,
-        }}
       >
-        <div
-          className="comet-sheen"
-          style={{
-            background: `radial-gradient(circle at ${tilt.glareX}% ${tilt.glareY}%, rgba(251, 37, 118, 0.28), transparent 65%)`,
-          }}
-        />
+        <div ref={sheenRef} className="comet-sheen" />
 
         <div className="comet-poster-window">
-          <img
-            key={item.id}
-            src={item.image}
-            alt={item.title}
-            className="comet-poster-img"
-            draggable={false}
-          />
+          {!imgFailed && item.image ? (
+            <img
+              key={item.id}
+              src={item.image}
+              alt={item.title}
+              loading="eager"
+              decoding="async"
+              className="comet-poster-img"
+              draggable={false}
+              onError={() => setImgFailed(true)}
+            />
+          ) : (
+            <div className="comet-poster-fallback">
+              <div className="fallback-grid-pattern" />
+              <span className="fallback-code">{item.code}</span>
+              <span className="fallback-title">{item.title}</span>
+              <span className="fallback-sub">{item.subtitle}</span>
+            </div>
+          )}
 
           <div className="comet-top-badge">{item.tag}</div>
 
@@ -363,10 +366,9 @@ const CometTiltCard = ({
 /* =========================================================
    4. WHEEL / DRAG / SWIPE / KEYBOARD ARC CAROUSEL COLUMN
    ========================================================= */
-const ShowcaseColumn = ({ columnData, sideOverride, isVisible, baseDelay = 140 }) => {
+const ShowcaseColumn = ({ columnData, sideOverride, isCompactViewport }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isColumnHovered, setIsColumnHovered] = useState(false);
-  const [isCompactViewport, setIsCompactViewport] = useState(false);
 
   const hoverTimerRef = useRef(null);
   const wheelLockRef = useRef(false);
@@ -379,23 +381,24 @@ const ShowcaseColumn = ({ columnData, sideOverride, isVisible, baseDelay = 140 }
 
   const side = sideOverride || columnData.side || "left";
   const isRight = side === "right";
-  const items = columnData.items;
+  const items = columnData.items || [];
   const totalItems = items.length;
-  const activeItem = items[activeIndex];
+  const activeItem = items[activeIndex] || items[0];
 
   useEffect(() => {
-    const checkViewport = () => {
-      setIsCompactViewport(window.innerWidth <= 1024);
-    };
-    checkViewport();
-    window.addEventListener("resize", checkViewport);
+    items.forEach((it) => {
+      if (it.image) {
+        const img = new Image();
+        img.src = it.image;
+      }
+    });
     return () => {
-      window.removeEventListener("resize", checkViewport);
       if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
     };
-  }, []);
+  }, [items]);
 
   const stepIndex = (delta) => {
+    if (!totalItems) return;
     setActiveIndex((prev) => (prev + delta + totalItems) % totalItems);
   };
 
@@ -438,7 +441,7 @@ const ShowcaseColumn = ({ columnData, sideOverride, isVisible, baseDelay = 140 }
     const dy = e.clientY - dragStateRef.current.startY;
     const primaryDelta = isCompactViewport ? dx : dy;
 
-    if (Math.abs(primaryDelta) > 30) {
+    if (Math.abs(primaryDelta) > 28) {
       dragStateRef.current.moved = true;
       dragStateRef.current.startX = e.clientX;
       dragStateRef.current.startY = e.clientY;
@@ -478,45 +481,42 @@ const ShowcaseColumn = ({ columnData, sideOverride, isVisible, baseDelay = 140 }
     if (isCompactViewport) {
       const horizontalSpacing = 175;
       const translateX = offset * horizontalSpacing;
-      const translateY = absOffset * absOffset * 9;
-      const rotateDeg = offset * 6;
-      const opacity = isVisible ? (absOffset === 0 ? 1 : absOffset === 1 ? 0.52 : 0) : 0;
+      const translateY = absOffset * absOffset * 8;
+      const rotateDeg = offset * 5;
+      const opacity = absOffset === 0 ? 1 : absOffset === 1 ? 0.48 : 0;
 
       return {
         transform: `translate3d(calc(-50% + ${translateX}px), ${translateY}px, 0) rotate(${rotateDeg}deg)`,
         opacity,
         pointerEvents: absOffset > 1 ? "none" : "auto",
         zIndex: 10 - absOffset,
-        transitionDelay: isVisible ? "0ms" : `${baseDelay + 260 + index * 65}ms`,
       };
     }
 
-    const verticalSpacing = 60;
+    const verticalSpacing = 58;
     const curveShift = Math.min(absOffset * absOffset * 5, 22);
     const translateX = isRight ? curveShift : -curveShift;
     const translateY = offset * verticalSpacing;
     const rotateDeg = isRight ? -offset * 6.5 : offset * 6.5;
 
-    // Staggered horizontal slide-in before settling into arc coordinates
-    const entryOffsetX = isVisible ? 0 : isRight ? -32 : 32;
-    const opacity = isVisible
-      ? absOffset === 0
+    const opacity =
+      absOffset === 0
         ? 1
         : absOffset === 1
         ? 0.55
         : absOffset === 2
-        ? 0.26
-        : 0
-      : 0;
+        ? 0.25
+        : 0;
 
     return {
-      transform: `translate3d(${translateX + entryOffsetX}px, ${translateY}px, 0) rotate(${rotateDeg}deg)`,
+      transform: `translate3d(${translateX}px, ${translateY}px, 0) rotate(${rotateDeg}deg)`,
       opacity,
       pointerEvents: absOffset > 2 ? "none" : "auto",
       zIndex: 10 - absOffset,
-      transitionDelay: isVisible ? `${baseDelay + 240 + absOffset * 70}ms` : "0ms",
     };
   };
+
+  if (!activeItem) return null;
 
   return (
     <div
@@ -531,8 +531,6 @@ const ShowcaseColumn = ({ columnData, sideOverride, isVisible, baseDelay = 140 }
         label={columnData.sectionTitle || columnData.title}
         isFlipped={isRight}
         isActive={isColumnHovered}
-        isVisible={isVisible}
-        staggerDelay={`${baseDelay}ms`}
       />
 
       <div className="column-stage">
@@ -540,13 +538,10 @@ const ShowcaseColumn = ({ columnData, sideOverride, isVisible, baseDelay = 140 }
           item={activeItem}
           side={side}
           isArcHovered={isColumnHovered}
-          isVisible={isVisible}
-          staggerDelay={`${baseDelay + 140}ms`}
         />
 
         <div
-          className={`arc-track ${isVisible ? "is-revealed" : ""}`}
-          style={{ "--stagger-delay": `${baseDelay + 240}ms` }}
+          className="arc-track"
           tabIndex={0}
           role="listbox"
           aria-label={`${columnData.sectionTitle || columnData.title} carousel`}
@@ -646,26 +641,42 @@ export default function ArcShowcaseSection({
   viewMore = { label: "VIEW MORE", link: "/events" },
 }) {
   const sectionRef = useRef(null);
-  const [isVisible, setIsVisible] = useState(false);
+  const [hasEntered, setHasEntered] = useState(false);
+  const [isInViewport, setIsInViewport] = useState(true);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
   const pointerRef = useRef({ x: 0, y: 0, lastMove: 0 });
 
   useEffect(() => {
+    const checkViewport = () => {
+      setIsCompactViewport(window.innerWidth <= 1024);
+    };
+    checkViewport();
+    window.addEventListener("resize", checkViewport);
+
+    // Guarantee reveal even if IntersectionObserver is delayed on mobile browsers
+    const fallbackTimer = setTimeout(() => setHasEntered(true), 250);
+
     const observer = new IntersectionObserver(
       ([entry]) => {
+        setIsInViewport(entry.isIntersecting);
         if (entry.isIntersecting) {
-          setIsVisible(true);
-          observer.disconnect();
+          setHasEntered(true);
         }
       },
-      { threshold: 0.25 }
+      { threshold: 0.01 }
     );
 
     if (sectionRef.current) observer.observe(sectionRef.current);
-    return () => observer.disconnect();
+
+    return () => {
+      window.removeEventListener("resize", checkViewport);
+      clearTimeout(fallbackTimer);
+      observer.disconnect();
+    };
   }, []);
 
   const handleSectionPointerMove = (e) => {
-    if (!sectionRef.current) return;
+    if (e.pointerType === "touch" || !sectionRef.current) return;
     const rect = sectionRef.current.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
@@ -675,18 +686,13 @@ export default function ArcShowcaseSection({
   return (
     <section
       ref={sectionRef}
-      className={`fest-events-viewport ${isVisible ? "section-entered" : ""}`}
+      className={`fest-events-viewport ${hasEntered ? "section-entered" : ""}`}
       onPointerMove={handleSectionPointerMove}
-      onPointerDown={handleSectionPointerMove}
     >
-      {/* Top Laser Horizon Line Sweep */}
+      <div className="vice-sunset-aura" aria-hidden="true" />
       <div className="section-entry-horizon" aria-hidden="true" />
 
-      {/* Perspective Animated Retro Grid Floor */}
-      <div
-        className={`retro-grid-stage ${isVisible ? "is-revealed" : ""}`}
-        aria-hidden="true"
-      >
+      <div className="retro-grid-stage" aria-hidden="true">
         <div className="retro-grid-plane" />
         <div className="retro-grid-horizon-fade" />
       </div>
@@ -696,24 +702,25 @@ export default function ArcShowcaseSection({
           <ShowcaseColumn
             columnData={workshops}
             sideOverride="left"
-            isVisible={isVisible}
-            baseDelay={140}
+            isCompactViewport={isCompactViewport}
           />
 
-          <CenterDroneStage pointerRef={pointerRef} isVisible={isVisible} />
+          {/* Render R3F Drone on Desktop Only for Instant Mobile Load & Smooth Scroll */}
+          {!isCompactViewport && (
+            <CenterDroneStage
+              pointerRef={pointerRef}
+              isInViewport={isInViewport}
+            />
+          )}
 
           <ShowcaseColumn
             columnData={competitions}
             sideOverride="right"
-            isVisible={isVisible}
-            baseDelay={200}
+            isCompactViewport={isCompactViewport}
           />
         </div>
 
-        <footer
-          className={`fest-bottom-bar ${isVisible ? "is-revealed" : ""}`}
-          style={{ "--stagger-delay": "640ms" }}
-        >
+        <footer className="fest-bottom-bar">
           <a href={viewMore.link} className="street-sign-btn">
             <span className="sign-slash slash-1" />
             <span className="sign-slash slash-2" />

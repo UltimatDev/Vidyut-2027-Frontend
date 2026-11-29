@@ -320,3 +320,11 @@
     transition: none;
   }
 }
+
+@media (max-width: 768px) {
+  .navbar--scrolled .navbar__inner {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    background: rgba(18, 12, 16, 0.85);
+  }
+}

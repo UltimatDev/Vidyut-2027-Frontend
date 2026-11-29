@@ -184,6 +184,10 @@ const HeroParallax = ({
   impactVolume = 0.9,
 }) => {
   const [isCharacterHovered, setIsCharacterHovered] = useState(false);
+  const [isHeroVisible, setIsHeroVisible] = useState(true);
+  const [isTabVisible, setIsTabVisible] = useState(() =>
+    typeof document !== 'undefined' ? !document.hidden : true
+  );
   const isCharacterHoveredRef = useRef(false);
 
   const runwayRef = useRef(null);
@@ -237,6 +241,30 @@ const HeroParallax = ({
     minutes: '00',
     seconds: '00',
   });
+
+  // Pause all Hero RAF loops when scrolled past runway or tab is hidden
+  useEffect(() => {
+    const el = runwayRef.current;
+    if (!el || !('IntersectionObserver' in window)) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsHeroVisible(entry.isIntersecting);
+      },
+      { threshold: 0, rootMargin: '120px 0px' }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const handleVisibility = () => setIsTabVisible(!document.hidden);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
+
+  const shouldRunLoops = isActive && isHeroVisible && isTabVisible;
 
   // 1. Preload & GPU-Decode Textures, Fonts & slam.mp3, Then Signal `onReady()`
   useEffect(() => {
@@ -360,8 +388,10 @@ const HeroParallax = ({
     isCharacterHoveredRef.current = false;
   }, []);
 
-  // Countdown Timer
+  // Countdown Timer (paused when hero is offscreen)
   useEffect(() => {
+    if (!isHeroVisible) return;
+
     const updateTimer = () => {
       const diff = Math.max(targetTimestamp - Date.now(), 0);
       const days = Math.floor(diff / (1000 * 60 * 60 * 24));
@@ -380,10 +410,12 @@ const HeroParallax = ({
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, [targetTimestamp]);
+  }, [targetTimestamp, isHeroVisible]);
 
-  // Cursor Tracking (Desktop)
+  // Cursor Tracking (Desktop, only while Hero is visible)
   useEffect(() => {
+    if (!shouldRunLoops) return;
+
     const handlePointerMove = (e) => {
       if (window.innerWidth <= 768) return;
       const px = e.clientX / window.innerWidth;
@@ -402,11 +434,11 @@ const HeroParallax = ({
       window.removeEventListener('pointermove', handlePointerMove);
       document.removeEventListener('mouseleave', handleMouseLeave);
     };
-  }, []);
+  }, [shouldRunLoops]);
 
-  // Main 60fps Engine
+  // Main 60fps Engine (completely halted when Hero is offscreen or tab hidden)
   useEffect(() => {
-    if (!isActive) return;
+    if (!shouldRunLoops) return;
 
     const handleScroll = () => {
       if (!runwayRef.current) return;
@@ -434,12 +466,6 @@ const HeroParallax = ({
 
       scrollCurrent.current += (scrollTarget.current - scrollCurrent.current) * 0.095;
       const p = scrollCurrent.current;
-
-      // Pause heavy hero DOM updates once completely scrolled past the runway
-      if (p >= 0.995) {
-        rafId = requestAnimationFrame(tick);
-        return;
-      }
 
       const cur = mouseCurrent.current;
       const tgt = mouseTarget.current;
@@ -472,7 +498,7 @@ const HeroParallax = ({
         }
       }
 
-      // 2. Sky & GPU Solar Corona Pulse (no per-frame CSS filter recalc)
+      // 2. Sky & GPU Solar Corona Pulse
       if (skyRef.current) {
         const skyY = p * 165 - cur.y * 10;
         const skyX = -cur.x * 14 + (isMobile ? 0 : idleSway * 4);
@@ -667,16 +693,21 @@ const HeroParallax = ({
       cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', handleScroll);
     };
-  }, [isActive, ribbonChars]);
+  }, [shouldRunLoops, ribbonChars]);
 
-  // Procedural Fire Plumes + Shockwave Embers + Figure-Edge Hover Ember Burst
+  // Procedural Fire Plumes + Shockwave Embers (completely halted offscreen / tab hidden / reduced motion)
   useEffect(() => {
-    if (!isActive) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    let animationFrameId;
 
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!shouldRunLoops || prefersReducedMotion) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+
+    let animationFrameId;
     const isMobile = window.innerWidth <= 768;
 
     const setCanvasSize = () => {
@@ -795,8 +826,8 @@ const HeroParallax = ({
       }
     }
 
-    const flameCount = isMobile ? 16 : Math.min(Math.floor(window.innerWidth / 22), 58);
-    const emberCount = isMobile ? 36 : Math.min(Math.floor(window.innerWidth / 11), 135);
+    const flameCount = isMobile ? 12 : Math.min(Math.floor(window.innerWidth / 22), 58);
+    const emberCount = isMobile ? 28 : Math.min(Math.floor(window.innerWidth / 11), 135);
 
     const flames = Array.from({ length: flameCount }, () => new FlamePlume());
     const embers = Array.from({ length: emberCount }, () => new Ember());
@@ -806,46 +837,44 @@ const HeroParallax = ({
     const renderLoop = () => {
       const scrollBoost = scrollCurrent.current;
 
-      if (scrollBoost >= 0.96) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        animationFrameId = requestAnimationFrame(renderLoop);
-        return;
-      }
-
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.globalCompositeOperation = 'lighter';
 
-      if (shockwaveBurstRef.current) {
-        shockwaveBurstRef.current = false;
-        const burstSlice = isMobile ? 18 : 55;
-        embers.slice(0, burstSlice).forEach((e) => e.blastFromImpact());
-      }
+      if (scrollBoost < 0.96) {
+        ctx.globalCompositeOperation = 'lighter';
 
-      if (figureEdgeBurstRef.current) {
-        figureEdgeBurstRef.current = false;
-        const startIdx = isMobile ? 18 : 55;
-        const endIdx = isMobile ? 30 : 82;
-        embers.slice(startIdx, endIdx).forEach((e) => e.spawnFromCharacterEdge());
-      }
-
-      if (isCharacterHoveredRef.current && !isMobile) {
-        hoverSpawnTicker += 1;
-        if (hoverSpawnTicker % 6 === 0) {
-          const candidate = embers.find((e) => !e.isShockSpark);
-          if (candidate) candidate.spawnFromCharacterEdge();
+        if (shockwaveBurstRef.current) {
+          shockwaveBurstRef.current = false;
+          const burstSlice = isMobile ? 14 : 55;
+          embers.slice(0, burstSlice).forEach((e) => e.blastFromImpact());
         }
+
+        if (figureEdgeBurstRef.current) {
+          figureEdgeBurstRef.current = false;
+          const startIdx = isMobile ? 14 : 55;
+          const endIdx = isMobile ? 24 : 82;
+          embers.slice(startIdx, endIdx).forEach((e) => e.spawnFromCharacterEdge());
+        }
+
+        if (isCharacterHoveredRef.current && !isMobile) {
+          hoverSpawnTicker += 1;
+          if (hoverSpawnTicker % 6 === 0) {
+            const candidate = embers.find((e) => !e.isShockSpark);
+            if (candidate) candidate.spawnFromCharacterEdge();
+          }
+        }
+
+        flames.forEach((f) => {
+          f.update(scrollBoost);
+          f.draw();
+        });
+        embers.forEach((e) => {
+          e.update(scrollBoost);
+          e.draw();
+        });
+
+        ctx.globalCompositeOperation = 'source-over';
       }
 
-      flames.forEach((f) => {
-        f.update(scrollBoost);
-        f.draw();
-      });
-      embers.forEach((e) => {
-        e.update(scrollBoost);
-        e.draw();
-      });
-
-      ctx.globalCompositeOperation = 'source-over';
       animationFrameId = requestAnimationFrame(renderLoop);
     };
 
@@ -854,7 +883,7 @@ const HeroParallax = ({
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener('resize', setCanvasSize);
     };
-  }, [isActive]);
+  }, [shouldRunLoops]);
 
   const handleDockMouseMove = (e) => {
     if (window.innerWidth <= 768) return;
@@ -865,8 +894,6 @@ const HeroParallax = ({
     el.style.setProperty('--dy', `${e.clientY - rect.top}px`);
   };
 
-  // Pre-render all hero layers underneath RitualLoader so GPU textures are painted before enter,
-  // then trigger the entrance drop animations cleanly when `isActive` turns true.
   const rigGateStyle = isActive
     ? { opacity: 1, visibility: 'visible' }
     : { opacity: 0, visibility: 'hidden', pointerEvents: 'none' };

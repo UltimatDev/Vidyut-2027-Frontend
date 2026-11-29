@@ -1,23 +1,76 @@
 // src/components/highlights/highlightsConfig.js
 
 export const highlightsConfig = {
-  // Instagram handle (embeds https://www.instagram.com/<handle>/embed/ directly)
-  instagramHandle: "vidyutmultifest",
-  instagramProfileUrl: "https://www.instagram.com/vidyutmultifest/",
+  // Instagram Creator Card (Left on Laptop, Compact Bottom Strip on Phone)
+  instagram: {
+    handle: "vidyutmultifest",
+    displayName: "Vidyut '27 • National Multifest",
+    bio: "Amrita Vishwa Vidyapeetham, Amritapuri Campus",
+    followers: "8.2K",
+    postsCount: "997",
+    profileUrl: "https://www.instagram.com/vidyutmultifest/",
+    // Optional: path to your logo/DP (e.g. "/images/vidyut-logo.png"). Leave "" for the built-in crest.
+    avatarUrl: "",
+    // Add your Reel/Post links & optional cover images (uses styled dark cards if image is "")
+    posts: [
+      {
+        id: "ig-1",
+        url: "https://www.instagram.com/vidyutmultifest/",
+        label: "IT'S BACK",
+        isReel: true,
+        image: "",
+      },
+      {
+        id: "ig-2",
+        url: "https://www.instagram.com/vidyutmultifest/",
+        label: "JAN 22 • 23 • 24",
+        isReel: true,
+        image: "",
+      },
+      {
+        id: "ig-3",
+        url: "https://www.instagram.com/vidyutmultifest/",
+        label: "AFTERMOVIE",
+        isReel: true,
+        image: "",
+      },
+      {
+        id: "ig-4",
+        url: "https://www.instagram.com/vidyutmultifest/",
+        label: "PRO-SHOWS",
+        isReel: true,
+        image: "",
+      },
+      {
+        id: "ig-5",
+        url: "https://www.instagram.com/vidyutmultifest/",
+        label: "CULTURALS",
+        isReel: false,
+        image: "",
+      },
+      {
+        id: "ig-6",
+        url: "https://www.instagram.com/vidyutmultifest/",
+        label: "TECH EXPO",
+        isReel: false,
+        image: "",
+      },
+    ],
+  },
 
-  // Variable-length YouTube Videos list (autoplays muted in view, pauses on scroll away)
+  // Variable-length YouTube Videos list (Autoplays muted while pinned, pauses on scroll away)
   youtube: [
     {
       id: "yt-1",
-      url: "https://youtu.be/DXsNq5-ws28?si=vHQlz8Zp7WPehHN6",
+      url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
     },
     {
       id: "yt-2",
-      url: "https://youtu.be/1joKjzJABDk?si=x0ve7X2OrIUGarI8",
+      url: "https://youtu.be/aqz-KE-bpKQ",
     },
     {
       id: "yt-3",
-      url: "https://youtu.be/jSCP3H_q2_s?si=B02aQkaj7skhhCHl",
+      url: "https://www.youtube.com/watch?v=LXb3EKWsInQ",
     },
   ],
 };

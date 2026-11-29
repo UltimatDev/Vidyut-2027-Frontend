@@ -1,141 +1,572 @@
-/* ThemeSection.css - Seamless Hero Transition & Variable Font "BE THE CHANGE" */
+/* ThemeSection.css - Responsive Edge-to-Edge Game Aperture & Background Ignition */
 
-@import url('https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Anybody:wght@100;500;800&display=swap');
 
-/* Pulls ThemeSection up into HeroParallax's faded tail without affecting GSAP's pin-spacer */
-.btc-seamless-bridge {
+.btcg-seamless-bridge {
   position: relative;
   z-index: 5;
-  margin-top: -38vh;
-  pointer-events: none;
+  margin-top: -28vh;
 }
 
-.btc-morph-section {
-  --btc-cream: #f3e7d3;
-  --btc-cold-grey: #6b6b6b;
-  --btc-orange: #ff7a1a;
+.btcg-section {
+  --btcg-cream: #f3e7d3;
+  --btcg-grey: #6b6b6b;
+  --btcg-ember: #ff7a1a;
+  --btcg-green: #7ad957;
 
   position: relative;
   width: 100%;
   height: 100vh;
   height: 100dvh;
-  /* Feathers smoothly from Hero's #050101 veil (zero hard horizontal seam) into #0a0605 and #050505 below */
-  background: linear-gradient(
-    to bottom,
-    rgba(5, 1, 1, 0) 0%,
-    rgba(5, 1, 1, 0.92) 22%,
-    #0a0605 50%,
-    #0a0605 86%,
-    #050505 100%
-  );
-  color: var(--btc-cream);
+  background-color: #070606;
+  color: var(--btcg-cream);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  /* Minimal top padding, extra bottom balance so text sits cleanly without a tall empty gap above it */
-  padding: clamp(0.5rem, 2vh, 1.5rem) clamp(1rem, 4vw, 3rem) clamp(3.5rem, 9vh, 6rem);
   box-sizing: border-box;
   user-select: none;
 }
 
-.btc-morph-section.is-offscreen * {
-  animation-play-state: paused !important;
-}
-
-/* Apply will-change: transform strictly while pinned */
-.btc-morph-section.is-pinned .btc-word-rig,
-.btc-morph-section.is-pinned .btc-letter-slot,
-.btc-morph-section.is-pinned .btc-prefix {
+/* Promote animated layers strictly while pinned */
+.btcg-section.is-pinned .btcg-title-rig,
+.btcg-section.is-pinned .btcg-word-rig,
+.btcg-section.is-pinned .btcg-letter-slot,
+.btcg-section.is-pinned .btcg-portal-inner,
+.btcg-section.is-pinned .btcg-shockwave-ring {
   will-change: transform, opacity;
 }
 
-.btc-morph-section.is-pinned .btc-letter-copy,
-.btc-morph-section.is-pinned .btc-flash-overlay,
-.btc-morph-section.is-pinned .btc-flicker-glow {
+.btcg-section.is-pinned .btcg-portal-frame {
+  will-change: clip-path, opacity;
+}
+
+.btcg-section.is-pinned .btcg-letter-copy,
+.btcg-section.is-pinned .btcg-smog-veil {
   will-change: opacity;
 }
 
-/* Faint Flicker Glow Behind Word */
-.btc-flicker-glow {
+/* --- THREE-STAGE BACKGROUND STATE CROSSFADE (Opacity Only) --- */
+.btcg-bg-layer {
   position: absolute;
   inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 1. Cold Dormant State (Before CHANGE Clicks) */
+.btcg-bg-cold {
+  background:
+    radial-gradient(ellipse 68% 54% at 50% 50%, rgba(44, 46, 52, 0.24) 0%, transparent 70%),
+    linear-gradient(
+      to bottom,
+      rgba(5, 1, 1, 0) 0%,
+      rgba(8, 8, 10, 0.94) 18%,
+      #09090b 50%,
+      #050505 100%
+    );
+}
+
+/* 2. Ignited Volcanic Ember State (Lights Up Permanently the Moment CHANGE Clicks!) */
+.btcg-bg-ignited {
+  background:
+    radial-gradient(
+      ellipse 76% 58% at 50% 54%,
+      rgba(255, 122, 26, 0.32) 0%,
+      rgba(178, 36, 10, 0.2) 44%,
+      rgba(48, 9, 4, 0.14) 70%,
+      transparent 92%
+    ),
+    radial-gradient(
+      ellipse 90% 42% at 50% 100%,
+      rgba(255, 92, 20, 0.22) 0%,
+      transparent 70%
+    );
+}
+
+/* 3. Restored Eco-Green State (Crossfades In As Player Cleans the Town) */
+.btcg-bg-eco {
+  background:
+    radial-gradient(
+      ellipse 76% 58% at 50% 54%,
+      rgba(122, 217, 87, 0.3) 0%,
+      rgba(42, 125, 48, 0.18) 48%,
+      transparent 82%
+    ),
+    radial-gradient(
+      ellipse 90% 42% at 50% 100%,
+      rgba(122, 217, 87, 0.2) 0%,
+      transparent 70%
+    );
+}
+
+/* One-Shot Lock-In Shockwave Ring */
+.btcg-shockwave-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(56vmin, 460px);
+  height: min(56vmin, 460px);
+  margin-left: calc(min(56vmin, 460px) * -0.5);
+  margin-top: calc(min(56vmin, 460px) * -0.5);
+  border-radius: 50%;
+  border: 2px solid rgba(255, 178, 72, 0.85);
+  box-shadow: 0 0 40px rgba(255, 122, 26, 0.45);
+  pointer-events: none;
+  z-index: 8;
+}
+
+/* One-Shot Lock-In Radial Flash */
+.btcg-flash-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 246, 204, 0.5) 0%,
+    rgba(255, 122, 26, 0.24) 38%,
+    transparent 74%
+  );
+}
+
+/* --- LIVE GAME HUD BAR --- */
+.btcg-live-hud {
+  position: absolute;
+  top: clamp(1rem, 2.5vh, 1.5rem);
+  left: 50%;
+  transform: translate3d(-50%, -10px, 0);
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 1.15rem;
+  border-radius: 999px;
+  background: rgba(10, 6, 5, 0.9);
+  border: 1px solid rgba(243, 231, 211, 0.22);
+  font-family: 'Anybody', sans-serif;
+  font-weight: 500;
+  font-size: clamp(0.62rem, 1vw, 0.76rem);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 280ms ease, transform 280ms ease, border-color 350ms ease;
+}
+
+.btcg-live-hud.is-visible {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
+
+.btcg-section.is-complete .btcg-live-hud {
+  border-color: rgba(122, 217, 87, 0.6);
+}
+
+.btcg-live-brand { color: var(--btcg-cream); font-weight: 800; }
+.btcg-live-sep { color: rgba(243, 231, 211, 0.35); }
+.btcg-live-stat { color: rgba(243, 231, 211, 0.86); }
+.btcg-live-stat.is-done { color: var(--btcg-green); }
+.btcg-live-alert { color: var(--btcg-ember); font-weight: 800; }
+
+/* --- BALANCED RESPONSIVE STAGE LAYOUT (Zero Navbar Overlap, Zero Dead Gaps) --- */
+.btcg-stage-layout {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  /* Top padding clears the floating Navbar cleanly; bottom padding clears the Scroll Guide */
+  padding: clamp(82px, 11vh, 102px) clamp(1rem, 4vw, 3rem) clamp(74px, 11vh, 96px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.9rem, 2.2vh, 1.5rem);
+}
+
+/* Measured docking space reserved for the compact "BE THE CHANGE" header */
+.btcg-header-anchor {
+  width: 100%;
+  height: clamp(50px, 7.5vh, 74px);
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+
+/* Exact 480:272 Game Aperture (Fills Cleanly With Zero Black Letterboxing) */
+.btcg-portal-slot {
+  position: relative;
+  width: min(88vw, calc(58vh * (480 / 272)), 960px);
+  aspect-ratio: 480 / 272;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  pointer-events: none;
-  z-index: 1;
 }
 
-.btc-flicker-core {
-  width: min(86vw, 920px);
-  height: min(36vh, 320px);
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(255, 138, 36, 0.24) 0%,
-    rgba(196, 44, 12, 0.11) 46%,
-    transparent 74%
-  );
-  animation: btcFaintFlicker 3.6s linear infinite;
+.btcg-section.is-playing {
+  z-index: 95;
 }
 
-/* Soft Radial Flash Overlay */
-.btc-flash-overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 4;
-  background: radial-gradient(
-    circle at 50% 48%,
-    rgba(255, 245, 198, 0.44) 0%,
-    rgba(255, 122, 26, 0.2) 38%,
-    transparent 72%
-  );
+.btcg-section.is-playing .btcg-stage-layout {
+  padding: 3.4rem 1.5rem 1.5rem;
 }
 
-/* Embers Burst Canvas */
-.btc-embers-canvas {
-  position: absolute;
-  inset: 0;
+.btcg-section.is-playing .btcg-header-anchor {
+  display: none;
+}
+
+.btcg-section.is-playing .btcg-portal-slot {
+  width: min(94vw, calc(82vh * (480 / 272)), 1240px);
+  z-index: 12;
+}
+
+.btcg-portal-frame {
+  position: relative;
   width: 100%;
   height: 100%;
-  pointer-events: none;
-  z-index: 3;
+  background-color: #14111a;
+  border: 1px solid rgba(255, 168, 92, 0.34);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.85),
+    0 0 42px rgba(255, 122, 26, 0.14);
+  overflow: hidden;
+  transition: border-color 450ms ease, box-shadow 450ms ease;
 }
 
-/* Centered Typography Stage */
-.btc-stage {
-  position: relative;
-  z-index: 2;
+.btcg-section.is-complete .btcg-portal-frame {
+  border-color: rgba(122, 217, 87, 0.6);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.85),
+    0 0 44px rgba(122, 217, 87, 0.22);
+}
+
+.btcg-portal-inner {
+  width: 100%;
+  height: 100%;
+}
+
+/* Architectural Corner Brackets */
+.btcg-corner {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-color: var(--btcg-ember);
+  border-style: solid;
+  pointer-events: none;
+  z-index: 6;
+  transition: border-color 450ms ease;
+}
+
+.btcg-section.is-complete .btcg-corner {
+  border-color: var(--btcg-green);
+}
+
+.btcg-corner.tl { top: 8px; left: 8px; border-width: 1.5px 0 0 1.5px; }
+.btcg-corner.tr { top: 8px; right: 8px; border-width: 1.5px 1.5px 0 0; }
+.btcg-corner.bl { bottom: 8px; left: 8px; border-width: 0 0 1.5px 1.5px; }
+.btcg-corner.br { bottom: 8px; right: 8px; border-width: 0 1.5px 1.5px 0; }
+
+/* Live Game Iframe */
+.btcg-game-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+  background-color: #14111a;
+  pointer-events: none;
+}
+
+.btcg-section.is-playing .btcg-game-iframe {
+  pointer-events: auto;
+}
+
+/* Flat Gradient + Lightweight Noise Smog Veil (No Backdrop Blur) */
+.btcg-smog-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.14'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(20, 17, 16, 0.88) 0%, rgba(10, 8, 7, 0.95) 100%);
+  background-size: 140px 140px, 100% 100%;
+}
+
+/* Crisp, High-Contrast Play Overlay Shield */
+.btcg-play-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  padding: 1rem;
+  box-sizing: border-box;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(10, 6, 5, 0.22) 0%,
+    rgba(10, 6, 5, 0.58) 100%
+  );
+}
+
+.btcg-play-pill {
+  appearance: none;
+  border: 1.5px solid rgba(255, 240, 210, 0.55);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: clamp(0.65rem, 1.5vw, 0.9rem) clamp(1.5rem, 3.2vw, 2.3rem);
+  border-radius: 999px;
+  background-color: var(--btcg-ember);
+  color: #0a0605;
+  font-family: 'Anybody', sans-serif;
+  font-weight: 800;
+  font-size: clamp(0.82rem, 1.3vw, 1.02rem);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.55),
+    0 0 28px rgba(255, 122, 26, 0.5);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+}
+
+.btcg-play-pill:hover {
+  transform: scale(1.06);
+  background-color: #ff943d;
+}
+
+.btcg-play-pill:focus-visible {
+  outline: 2px solid var(--btcg-cream);
+  outline-offset: 4px;
+}
+
+.btcg-play-icon {
+  font-size: 0.85em;
+}
+
+/* Dark Pill Behind Hint Text so It Reads Sharply Over Pixel Art */
+.btcg-play-hint {
+  font-family: 'Anybody', sans-serif;
+  font-weight: 500;
+  font-size: clamp(0.56rem, 0.95vw, 0.68rem);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--btcg-cream);
+  background: rgba(10, 6, 5, 0.78);
+  border: 1px solid rgba(243, 231, 211, 0.18);
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  text-align: center;
+  max-width: 92%;
+}
+
+/* Exit Pill Visible Only During Play Mode */
+.btcg-exit-pill {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 16;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.46rem 0.92rem;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 231, 211, 0.4);
+  background: rgba(10, 6, 5, 0.9);
+  color: var(--btcg-cream);
+  font-family: 'Anybody', sans-serif;
+  font-weight: 500;
+  font-size: 0.66rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 180ms ease, color 180ms ease;
+}
+
+.btcg-exit-pill:hover {
+  border-color: var(--btcg-ember);
+  color: var(--btcg-ember);
+}
+
+/* --- PROMINENT CENTERED BOTTOM SCROLL GUIDE & PROGRESS BAR --- */
+.btcg-scroll-dock {
+  position: absolute;
+  bottom: clamp(1rem, 2.8vh, 1.75rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  width: min(320px, 84vw);
+  padding: 0.55rem 1rem 0.65rem;
+  border-radius: 14px;
+  background: rgba(10, 6, 5, 0.78);
+  border: 1px solid rgba(243, 231, 211, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  pointer-events: none;
+  transition: opacity 240ms ease, border-color 300ms ease;
+}
+
+.btcg-scroll-dock.is-ready {
+  border-color: rgba(255, 122, 26, 0.45);
+}
+
+.btcg-section.is-playing .btcg-scroll-dock {
+  opacity: 0;
+}
+
+.btcg-scroll-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-family: 'Anybody', sans-serif;
+  font-weight: 500;
+  font-size: clamp(0.62rem, 1vw, 0.72rem);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--btcg-cream);
+}
+
+.btcg-scroll-chevron {
+  color: var(--btcg-ember);
+  font-size: 0.9rem;
+  line-height: 1;
+  animation: btcgBounceDown 1.4s ease-in-out infinite;
+}
+
+.btcg-scroll-prompt {
+  flex: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.btcg-scroll-pct {
+  color: var(--btcg-ember);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  min-width: 3.1ch;
+  text-align: right;
+}
+
+.btcg-scroll-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(243, 231, 211, 0.16);
+  overflow: hidden;
+}
+
+.btcg-scroll-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff7a1a 0%, #ffd26a 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+@keyframes btcgBounceDown {
+  0%,
+  100% {
+    transform: translateY(-2px);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translateY(3px);
+    opacity: 1;
+  }
+}
+
+/* Win Celebration Bar */
+.btcg-win-bar {
+  position: absolute;
+  bottom: clamp(1rem, 3vh, 2rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.9rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 999px;
+  background: rgba(10, 16, 12, 0.94);
+  border: 1px solid rgba(122, 217, 87, 0.6);
+  box-shadow: 0 0 28px rgba(122, 217, 87, 0.28);
+  animation: btcgWinPop 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.btcg-win-text {
+  font-family: 'Anybody', sans-serif;
+  font-weight: 500;
+  font-size: clamp(0.68rem, 1.1vw, 0.82rem);
+  letter-spacing: 0.2em;
+  color: var(--btcg-cream);
+  white-space: nowrap;
+}
+
+.btcg-register-glow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: 999px;
+  background-color: var(--btcg-green);
+  color: #0b140d;
+  text-decoration: none;
+  font-family: 'Anybody', sans-serif;
+  font-weight: 800;
+  font-size: 0.74rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  box-shadow: 0 0 20px rgba(122, 217, 87, 0.55);
+  transition: transform 200ms ease;
+}
+
+.btcg-register-glow-btn:hover {
+  transform: translate3d(0, -1px, 0) scale(1.04);
+}
+
+/* --- STACKED STATIC-WEIGHT "BE THE CHANGE" MARQUEE --- */
+.btcg-title-rig {
+  position: absolute;
+  z-index: 5;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
+  pointer-events: none;
+  transition: opacity 250ms ease;
 }
 
-.btc-entry-fade {
-  width: 100%;
-  display: flex;
-  justify-content: center;
+.btcg-section.is-playing .btcg-title-rig {
+  opacity: 0;
 }
 
-/* Small Cream "BE THE" */
-.btc-prefix {
+.btcg-prefix {
   font-family: 'Anybody', sans-serif;
-  font-variation-settings: 'wght' 400, 'wdth' 105;
-  font-size: clamp(0.85rem, 1.65vw, 1.35rem);
-  letter-spacing: 0.48em;
-  padding-left: 0.48em;
+  font-weight: 500;
+  font-size: clamp(0.85rem, 1.55vw, 1.25rem);
+  letter-spacing: 0.46em;
+  padding-left: 0.46em;
   text-transform: uppercase;
-  color: var(--btc-cream);
-  margin: 0 0 clamp(0.35rem, 1.2vh, 0.85rem);
+  color: var(--btcg-cream);
+  margin: 0 0 clamp(0.25rem, 0.9vh, 0.65rem);
 }
 
-/* Whole-Word Punch Container & 3D Perspective Stage */
-.btc-word-rig {
+.btcg-word-rig {
   perspective: 1000px;
   display: flex;
   align-items: center;
@@ -143,9 +574,9 @@
   width: 100%;
 }
 
-.btc-change-word {
+.btcg-change-word {
   font-family: 'Anybody', sans-serif;
-  font-size: clamp(2.4rem, 13.5vw, 11.2rem);
+  font-size: clamp(2.5rem, 12.5vw, 10.2rem);
   line-height: 1;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -153,31 +584,29 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: nowrap;
   transform-style: preserve-3d;
 }
 
-/* Individual Animated Letter Slot */
-.btc-letter-slot {
+.btcg-letter-slot {
   position: relative;
   display: inline-grid;
   place-items: center;
-  font-variation-settings: 'wght' 800, 'wdth' 112;
   transform-origin: center center;
 }
 
-.btc-letter-copy {
+.btcg-letter-copy {
   grid-area: 1 / 1;
   display: inline-block;
-  font-variation-settings: inherit;
   padding: 0.04em 0.02em;
 }
 
-.btc-letter-cold {
-  color: var(--btc-cold-grey);
+.btcg-copy-thin {
+  font-weight: 100;
+  color: var(--btcg-grey);
 }
 
-.btc-letter-hot {
+.btcg-copy-heavy {
+  font-weight: 800;
   background: linear-gradient(
     to top,
     #fff3a1 0%,
@@ -190,66 +619,110 @@
   color: transparent;
 }
 
-@keyframes btcFaintFlicker {
-  0% {
-    opacity: 0.72;
+@keyframes btcgWinPop {
+  from {
+    opacity: 0;
+    transform: translate3d(-50%, 14px, 0);
   }
-  18% {
-    opacity: 0.96;
-  }
-  34% {
-    opacity: 0.68;
-  }
-  52% {
+  to {
     opacity: 1;
-  }
-  69% {
-    opacity: 0.78;
-  }
-  84% {
-    opacity: 0.92;
-  }
-  100% {
-    opacity: 0.72;
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
-@media (max-width: 540px) {
-  .btc-seamless-bridge {
-    margin-top: -32vh;
+/* --- MOBILE RESPONSIVE TUNING --- */
+@media (max-width: 768px) {
+  .btcg-seamless-bridge {
+    margin-top: -22vh;
   }
 
-  .btc-change-word {
-    font-size: clamp(2.25rem, 13.2vw, 3.8rem);
+  .btcg-stage-layout {
+    padding: 84px 0.85rem 86px;
+    gap: 0.95rem;
   }
 
-  .btc-letter-slot {
-    font-variation-settings: 'wght' 800, 'wdth' 96;
+  .btcg-header-anchor {
+    height: 54px;
+  }
+
+  .btcg-portal-slot {
+    width: 94vw;
+    aspect-ratio: 480 / 272;
+  }
+
+  .btcg-section.is-playing .btcg-stage-layout {
+    padding: 0;
+  }
+
+  .btcg-section.is-playing .btcg-portal-slot {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    aspect-ratio: auto;
+  }
+
+  .btcg-section.is-playing .btcg-portal-frame {
+    border: none;
+    border-radius: 0;
+  }
+
+  .btcg-section.is-playing .btcg-exit-pill {
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    right: calc(env(safe-area-inset-right, 0px) + 12px);
+  }
+
+  .btcg-live-hud {
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    font-size: 0.56rem;
+    letter-spacing: 0.12em;
+    padding: 0.36rem 0.78rem;
+  }
+
+  .btcg-live-brand {
+    display: none;
+  }
+
+  .btcg-change-word {
+    font-size: clamp(2.5rem, 14.5vw, 4.2rem);
+  }
+
+  .btcg-scroll-dock {
+    width: min(300px, 88vw);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  }
+
+  .btcg-win-bar {
+    width: 88vw;
+    border-radius: 16px;
+    padding: 0.75rem 1rem;
   }
 }
 
-/* Reduced Motion */
-.btc-morph-section.is-reduced-motion .btc-prefix,
-.btc-morph-section.is-reduced-motion .btc-entry-fade,
-.btc-morph-section.is-reduced-motion .btc-letter-slot,
-.btc-morph-section.is-reduced-motion .btc-letter-hot,
-.btc-morph-section.is-reduced-motion .btc-flicker-glow {
-  opacity: 1;
-  transform: none;
+/* Reduced Motion: Instant Open Aperture Without Scrubbing */
+.btcg-section.is-reduced-motion .btcg-title-rig {
+  position: relative;
+  order: -1;
+  transform: scale(0.45);
 }
 
-.btc-morph-section.is-reduced-motion .btc-letter-cold,
-.btc-morph-section.is-reduced-motion .btc-flash-overlay {
+.btcg-section.is-reduced-motion .btcg-copy-thin,
+.btcg-section.is-reduced-motion .btcg-smog-veil,
+.btcg-section.is-reduced-motion .btcg-flash-overlay,
+.btcg-section.is-reduced-motion .btcg-scroll-dock {
   opacity: 0;
 }
 
-.btc-morph-section.is-reduced-motion .btc-flicker-core {
-  animation: none;
-  opacity: 0.85;
+.btcg-section.is-reduced-motion .btcg-copy-heavy,
+.btcg-section.is-reduced-motion .btcg-portal-frame,
+.btcg-section.is-reduced-motion .btcg-play-shield {
+  opacity: 1;
+  clip-path: none;
+  pointer-events: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btc-flicker-core {
+  .btcg-scroll-chevron {
     animation: none;
   }
 }

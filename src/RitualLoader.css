@@ -363,3 +363,14 @@
     animation: none !important;
   }
 }
+
+@media (max-width: 768px) {
+  .ophanim-ambient-core {
+    filter: blur(20px);
+  }
+
+  .strip-arc-bright,
+  .ophanim-center-logo {
+    filter: none;
+  }
+}

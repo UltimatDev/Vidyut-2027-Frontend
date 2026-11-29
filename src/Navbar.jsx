@@ -6,13 +6,11 @@ import './Navbar.css';
 
 const DEFAULT_LINKS = [
   { label: 'HOME', to: '/' },
-  // Separate Pages
   { label: 'ABOUT', to: '/about' },
   { label: 'WORKSHOPS', to: '/workshops' },
   { label: 'COMPETITIONS', to: '/competitions' },
-  // Same-Page Sections (Home Page)
   { label: 'REVEL', to: '/#revel' },
-  { label: 'GALLERY', to: '/#gallery' },
+  { label: 'AUTOEXPO', to: '/#autoexpo' },
   { label: 'HIGHLIGHTS', to: '/#highlights' },
 ];
 
@@ -41,7 +39,6 @@ export default function Navbar({
     ? links
     : [...(links?.left || []), ...(links?.right || [])];
 
-  // Throttled passive scroll listener
   useEffect(() => {
     const updateScroll = () => {
       const scrolled = window.scrollY > 40;
@@ -62,12 +59,10 @@ export default function Navbar({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Close drawer on route navigation
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
 
-  // Lock body scroll & handle Escape key while drawer is open
   useEffect(() => {
     if (!menuOpen) return;
 
@@ -85,27 +80,47 @@ export default function Navbar({
     };
   }, [menuOpen]);
 
-  // Handle both separate routes and smooth section scrolling
+  const triggerRevelScroll = () => {
+    if (typeof window.scrollToRevelCards === 'function') {
+      window.scrollToRevelCards();
+    } else {
+      window.dispatchEvent(new Event('revel:jump-to-cards'));
+    }
+  };
+
+  const scrollToTarget = (targetId) => {
+    if (targetId === 'revel') {
+      triggerRevelScroll();
+      return;
+    }
+    const element = document.getElementById(targetId);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleNavClick = (e, to) => {
+    // Unlock body overflow immediately so smooth scroll isn't blocked while drawer closes
+    document.body.style.overflow = '';
     setMenuOpen(false);
+
+    if (to === '/' && location.pathname === '/') {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
 
     if (to.startsWith('/#')) {
       e.preventDefault();
       const targetId = to.replace('/#', '');
 
       if (location.pathname === '/') {
-        const element = document.getElementById(targetId);
-        if (element) {
-          element.scrollIntoView({ behavior: 'smooth' });
-        }
+        // Wait 1 frame for drawer overflow unlock to apply
+        requestAnimationFrame(() => scrollToTarget(targetId));
       } else {
         navigate('/');
-        setTimeout(() => {
-          const element = document.getElementById(targetId);
-          if (element) {
-            element.scrollIntoView({ behavior: 'smooth' });
-          }
-        }, 120);
+        // Wait for HomePage routes to mount before scrolling
+        setTimeout(() => scrollToTarget(targetId), 150);
       }
     }
   };
@@ -134,7 +149,6 @@ export default function Navbar({
     <>
       <header className={`navbar ${isScrolled ? 'navbar--scrolled' : ''}`}>
         <nav className="navbar__inner" aria-label="Main">
-          {/* Left: Clean 2-Line Menu Icon */}
           <div className="navbar__left">
             <button
               type="button"
@@ -151,12 +165,15 @@ export default function Navbar({
             </button>
           </div>
 
-          {/* Center: Logo */}
-          <Link to="/" className="navbar__logo" aria-label="Vidyut Home">
+          <Link
+            to="/"
+            className="navbar__logo"
+            aria-label="Vidyut Home"
+            onClick={(e) => handleNavClick(e, '/')}
+          >
             <img src={logoSrc} alt="Vidyut Logo" />
           </Link>
 
-          {/* Right: Register Pill */}
           <div className="navbar__right">
             <Link to={registerLink.to} className="navbar__register">
               {registerLink.label}
@@ -165,7 +182,6 @@ export default function Navbar({
         </nav>
       </header>
 
-      {/* Lightweight GPU-Composited Overlay Drawer */}
       <AnimatePresence>
         {menuOpen && (
           <motion.div
@@ -220,7 +236,7 @@ export default function Navbar({
                 to="/"
                 className="navbar__logo"
                 aria-label="Vidyut Home"
-                onClick={() => setMenuOpen(false)}
+                onClick={(e) => handleNavClick(e, '/')}
               >
                 <img src={logoSrc} alt="Vidyut Logo" />
               </Link>
@@ -261,7 +277,7 @@ export default function Navbar({
                           className={({ isActive }) =>
                             `ember-drawer__link ${isActive ? 'active' : ''}`
                           }
-                          onClick={() => setMenuOpen(false)}
+                          onClick={(e) => handleNavClick(e, item.to)}
                         >
                           {item.label}
                         </NavLink>

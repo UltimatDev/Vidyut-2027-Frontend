@@ -1,4 +1,12 @@
 {
   "prefix": "BE THE",
-  "word": "CHANGE"
+  "word": "CHANGE",
+  "gameSrc": "/BE_THE_CHANGE_GAME_v2.html",
+  "playCta": "PLAY",
+  "desktopHint": "WASD / ARROWS · SPACE TO ACT · ESC TO EXIT",
+  "mobileHint": "TAP TO PLAY FULLSCREEN · JOYSTICK + A",
+  "exitLabel": "EXIT",
+  "winMessage": "SEE YOU AT VIDYUT 22–24 JAN",
+  "registerLabel": "REGISTER",
+  "registerLink": "/register"
 }
