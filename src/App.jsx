@@ -17,8 +17,9 @@ const HighlightsSection = lazy(() => import('./components/HighlightsSection'));
 const RevelCRTStage = lazy(() => import('./RevelCRTStage'));
 const ArcShowcaseSection = lazy(() => import('./components/ArcShowcaseSection'));
 const ElasticGallery = lazy(() => import('./components/gallery/ElasticGallery'));
-const EventCatalogPage = lazy(() => import('./components/events/EventCatalogPage'));
-
+const WinDesktopCatalogPage = lazy(() =>
+  import('./components/events/WinDesktopCatalogPage')
+);
 // Mounts a lazy section when the user scrolls within rootMargin of it
 function LazySection({ id, minHeight = '60vh', rootMargin = '700px 0px', children }) {
   const containerRef = useRef(null);
@@ -233,20 +234,19 @@ function App() {
             />
           }
         />
-        <Route path="/about" element={<BlankPage title="About" />} />
         <Route
   path="/workshops"
   element={
-    <Suspense fallback={<div style={{ minHeight: '100vh', background: '#070506' }} />}>
-      <EventCatalogPage mode="workshops" />
+    <Suspense fallback={<div style={{ minHeight: '100vh', background: '#0c0814' }} />}>
+      <WinDesktopCatalogPage mode="workshops" />
     </Suspense>
   }
 />
 <Route
   path="/competitions"
   element={
-    <Suspense fallback={<div style={{ minHeight: '100vh', background: '#070506' }} />}>
-      <EventCatalogPage mode="competitions" />
+    <Suspense fallback={<div style={{ minHeight: '100vh', background: '#110709' }} />}>
+      <WinDesktopCatalogPage mode="competitions" />
     </Suspense>
   }
 />

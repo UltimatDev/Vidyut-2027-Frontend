@@ -1,4 +1,4 @@
-/* ThemeSection.css - Neon Arcade Palette (Orange->Pink->Violet + Cyan/Yellow) + Pixel UI */
+/* ThemeSection.css - Clean Neon Arcade Stage + Vidyut Game Boy */
 
 @import url('https://fonts.googleapis.com/css2?family=Anybody:wght@100;500;700;800&family=Press+Start+2P&display=swap');
 
@@ -16,7 +16,6 @@
   --vhh-pink: #ff2e97;
   --vhh-cyan: #00e5ff;
   --vhh-violet: #5a18eb;
-  --vhh-violet-soft: #945cff;
   --vhh-gold: #f5e625;
   --vhh-green: #7ad957;
 
@@ -61,7 +60,7 @@
   z-index: 9999 !important;
 }
 
-/* --- STAGE 1 -> STAGE 2 -> STAGE 3 COLOR STORY (Pure Opacity Crossfades) --- */
+/* --- STAGE COLOR STORY (Opacity-Only Crossfades) --- */
 .vhh-bg-layer {
   position: absolute;
   inset: 0;
@@ -70,7 +69,6 @@
   transition: opacity 550ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 0-34%: Warm Ember-Orange Handoff from HeroParallax */
 .vhh-bg-ember {
   background:
     radial-gradient(
@@ -88,7 +86,6 @@
     );
 }
 
-/* 34%+: Neon Arcade Stage (Violet + Hot Pink + Cyan) */
 .vhh-bg-arcade {
   background:
     radial-gradient(
@@ -118,7 +115,6 @@
     );
 }
 
-/* Clean Town State: Eco-Arcade Green */
 .vhh-bg-green {
   background:
     radial-gradient(
@@ -136,7 +132,7 @@
     );
 }
 
-/* --- NOSTALGIC HANDHELD DOT-MATRIX TEXTURE --- */
+/* Dot-Matrix Texture */
 .vhh-dotmatrix-bg {
   position: absolute;
   inset: 0;
@@ -159,7 +155,7 @@
   background-image: radial-gradient(rgba(122, 217, 87, 0.34) 1px, transparent 1px);
 }
 
-/* --- GPU-COMPOSITED 16-BIT PERSPECTIVE FLOOR GRID (Transform-Only Animation) --- */
+/* GPU-Animated 16-Bit Perspective Floor Grid */
 .vhh-retro-floor-wrap {
   position: absolute;
   left: 0;
@@ -231,33 +227,7 @@
   100% { transform: rotateX(74deg) translate3d(0, 56px, 0); }
 }
 
-/* --- CRISP PIXEL-FONT CORNER CARTRIDGE LABELS (Press Start 2P) --- */
-.vhh-cartridge-chrome {
-  position: absolute;
-  inset: clamp(72px, 9.5vh, 92px) clamp(1rem, 3vw, 2.25rem) clamp(2.4rem, 4.4vh, 3.1rem);
-  z-index: 4;
-  pointer-events: none;
-}
-
-.vhh-section.is-playing .vhh-cartridge-chrome {
-  opacity: 0 !important;
-}
-
-.vhh-cart-tag {
-  position: absolute;
-  font-family: 'Press Start 2P', monospace;
-  font-size: clamp(0.5rem, 0.72vw, 0.62rem);
-  line-height: 1.4;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.vhh-cart-tag.tag-tl { top: 0; left: 0; color: rgba(0, 229, 255, 0.85); }
-.vhh-cart-tag.tag-tr { top: 0; right: 0; color: rgba(245, 230, 37, 0.9); }
-.vhh-cart-tag.tag-bl { bottom: 0; left: 0; color: rgba(255, 92, 178, 0.88); }
-.vhh-cart-tag.tag-br { bottom: 0; right: 0; color: rgba(0, 229, 255, 0.82); }
-
-/* --- OPPOSING OUTLINED "CHANGE" MARQUEE (Cyan + Hot Pink) --- */
+/* Opposing Outlined "CHANGE" Background Marquee */
 .vhh-bg-marquee {
   position: absolute;
   inset: 0;
@@ -304,7 +274,7 @@
   100% { transform: translate3d(0, 0, 0); }
 }
 
-/* --- UNIFIED FX CANVAS (Stars + Sparks + Chimney Puffs + Scroll Pixel Runner) --- */
+/* Unified FX Canvas */
 .vhh-fx-canvas {
   position: absolute;
   inset: 0;
@@ -314,7 +284,7 @@
   pointer-events: none;
 }
 
-/* --- LOW-OPACITY SCANLINES + SOFT SCREEN CURVE VIGNETTE --- */
+/* Low-Opacity Scanlines + Soft Screen Curve Vignette */
 .vhh-scanlines {
   position: absolute;
   inset: 0;
@@ -340,7 +310,7 @@
   box-shadow: none;
 }
 
-/* --- LOCK-IN SHOCKWAVE + FLASH (Orange -> Pink -> Cyan Flash) --- */
+/* Lock-In Shockwave + Flash */
 .vhh-shockwave-ring {
   position: absolute;
   top: 50%;
@@ -376,7 +346,7 @@
   width: 100%;
   max-width: 1420px;
   height: 100%;
-  padding: clamp(80px, 10vh, 98px) clamp(1.25rem, 4vw, 3.25rem) clamp(86px, 12vh, 108px);
+  padding: clamp(78px, 10vh, 96px) clamp(1.25rem, 4vw, 3.25rem) clamp(82px, 11vh, 102px);
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(290px, 0.82fr) minmax(440px, 1.3fr);
@@ -396,7 +366,7 @@
   display: none;
 }
 
-/* Single Gliding Title (Thin Grey -> Molten Orange -> Orange->Hot Pink->Violet Gradient) */
+/* Single Gliding Title */
 .vhh-title-slot {
   position: relative;
   z-index: 8;
@@ -421,13 +391,8 @@
   transition: color 450ms ease;
 }
 
-.vhh-section.is-ignited .vhh-col-prefix {
-  color: var(--vhh-cyan);
-}
-
-.vhh-section.is-complete .vhh-col-prefix {
-  color: var(--vhh-green);
-}
+.vhh-section.is-ignited .vhh-col-prefix { color: var(--vhh-cyan); }
+.vhh-section.is-complete .vhh-col-prefix { color: var(--vhh-green); }
 
 .vhh-word-punch {
   perspective: 1000px;
@@ -464,7 +429,6 @@
   color: var(--vhh-grey);
 }
 
-/* Pre-lock-in: Molten Hero Flame Orange */
 .vhh-copy-orange {
   font-weight: 800;
   background: linear-gradient(
@@ -479,7 +443,6 @@
   color: transparent;
 }
 
-/* Post-lock-in: Orange -> Hot Pink -> Electric Violet */
 .vhh-copy-neon {
   font-weight: 800;
   background: linear-gradient(
@@ -499,20 +462,20 @@
   background-clip: text;
 }
 
-/* Editorial Copy */
+/* Editorial Paragraph + Single Stepped Pixel Play Button */
 .vhh-editorial-body {
   width: 100%;
   max-width: 448px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  margin-top: clamp(0.85rem, 1.9vh, 1.3rem);
+  margin-top: clamp(0.95rem, 2.2vh, 1.45rem);
 }
 
 .vhh-story-block {
   border-left: 3px solid var(--vhh-pink);
   padding-left: 1rem;
-  margin-bottom: clamp(1.1rem, 2.2vh, 1.55rem);
+  margin-bottom: clamp(1.3rem, 2.8vh, 1.9rem);
   transition: border-color 450ms ease;
 }
 
@@ -523,20 +486,17 @@
 .vhh-story-paragraph {
   margin: 0;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: clamp(0.88rem, 1.08vw, 1rem);
-  line-height: 1.6;
+  font-size: clamp(0.92rem, 1.12vw, 1.04rem);
+  line-height: 1.65;
   color: rgba(246, 243, 255, 0.88);
 }
 
-/* --- STEPPED PIXEL-STYLE LAUNCH CARD (Stepped Corners + Physical Press-Down) --- */
 .vhh-game-callout {
   appearance: none;
-  width: 100%;
-  text-align: left;
   cursor: pointer;
   border: none;
   border-radius: 0;
-  padding: clamp(0.85rem, 1.55vw, 1.1rem) clamp(1rem, 1.75vw, 1.25rem);
+  padding: clamp(0.85rem, 1.5vw, 1.05rem) clamp(1.25rem, 2vw, 1.6rem);
   background: #170a38;
   color: var(--vhh-white);
   box-shadow:
@@ -545,9 +505,9 @@
     -3px 0 0 0 var(--vhh-cyan),
     3px 0 0 0 var(--vhh-cyan),
     6px 6px 0 0 var(--vhh-pink);
-  display: flex;
-  flex-direction: column;
-  gap: 0.38rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.95rem;
   transition: transform 90ms steps(2), box-shadow 90ms steps(2), background-color 140ms ease;
 }
 
@@ -582,47 +542,15 @@
 }
 
 .vhh-game-callout:focus-visible,
-.vhh-register-btn:focus-visible,
 .vhh-exit-btn:focus-visible {
   outline: 2px solid var(--vhh-gold);
   outline-offset: 5px;
 }
 
-.vhh-callout-top {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.vhh-callout-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 0;
-  background-color: var(--vhh-gold);
-}
-
-.vhh-callout-dot.is-green { background-color: var(--vhh-green); }
-
-.vhh-callout-eyebrow {
-  font-family: 'Press Start 2P', monospace;
-  font-size: 0.52rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--vhh-gold);
-}
-
-.vhh-callout-main {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
 .vhh-callout-title {
-  font-family: 'Anybody', sans-serif;
-  font-weight: 800;
-  font-size: clamp(0.98rem, 1.35vw, 1.18rem);
-  letter-spacing: 0.14em;
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(0.66rem, 0.92vw, 0.8rem);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--vhh-white);
 }
@@ -638,136 +566,6 @@
 .vhh-game-callout:hover .vhh-callout-arrow {
   transform: translate3d(4px, 0, 0);
   color: var(--vhh-gold);
-}
-
-.vhh-callout-sub {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: clamp(0.76rem, 0.94vw, 0.84rem);
-  color: var(--vhh-muted);
-}
-
-.vhh-meta-footer {
-  width: 100%;
-  margin-top: clamp(1rem, 2.2vh, 1.45rem);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-
-.vhh-footer-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.95rem;
-}
-
-/* Stepped Pixel REGISTER Button with Tactile Press-Down */
-.vhh-register-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.65rem 1.2rem;
-  border-radius: 0;
-  border: none;
-  background: #240d5c;
-  color: var(--vhh-white);
-  text-decoration: none;
-  font-family: 'Press Start 2P', monospace;
-  font-size: clamp(0.56rem, 0.75vw, 0.66rem);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  box-shadow:
-    0 -2px 0 0 var(--vhh-pink),
-    0 2px 0 0 var(--vhh-pink),
-    -2px 0 0 0 var(--vhh-pink),
-    2px 0 0 0 var(--vhh-pink),
-    4px 4px 0 0 var(--vhh-cyan);
-  transition: transform 80ms steps(2), box-shadow 80ms steps(2), background-color 140ms ease, color 140ms ease;
-}
-
-.vhh-register-btn:hover {
-  background-color: var(--vhh-gold);
-  color: #12062e;
-  box-shadow:
-    0 -2px 0 0 var(--vhh-gold),
-    0 2px 0 0 var(--vhh-gold),
-    -2px 0 0 0 var(--vhh-gold),
-    2px 0 0 0 var(--vhh-gold),
-    5px 5px 0 0 var(--vhh-pink);
-}
-
-.vhh-register-btn:active {
-  transform: translate3d(4px, 4px, 0);
-  box-shadow:
-    0 -2px 0 0 var(--vhh-gold),
-    0 2px 0 0 var(--vhh-gold),
-    -2px 0 0 0 var(--vhh-gold),
-    2px 0 0 0 var(--vhh-gold),
-    0 0 0 0 var(--vhh-pink);
-}
-
-.vhh-register-btn.is-complete-cta {
-  background-color: var(--vhh-green);
-  color: #08140a;
-  box-shadow:
-    0 -2px 0 0 var(--vhh-green),
-    0 2px 0 0 var(--vhh-green),
-    -2px 0 0 0 var(--vhh-green),
-    2px 0 0 0 var(--vhh-green),
-    4px 4px 0 0 var(--vhh-gold);
-}
-
-.vhh-gyro-btn {
-  appearance: none;
-  padding: 0.58rem 0.9rem;
-  border-radius: 0;
-  border: none;
-  background: #140a2e;
-  color: var(--vhh-cyan);
-  font-family: 'Press Start 2P', monospace;
-  font-size: 0.5rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  box-shadow:
-    0 -2px 0 0 rgba(0, 229, 255, 0.55),
-    0 2px 0 0 rgba(0, 229, 255, 0.55),
-    -2px 0 0 0 rgba(0, 229, 255, 0.55),
-    2px 0 0 0 rgba(0, 229, 255, 0.55),
-    3px 3px 0 0 rgba(90, 24, 235, 0.7);
-}
-
-.vhh-gyro-btn.is-on {
-  color: var(--vhh-gold);
-  box-shadow:
-    0 -2px 0 0 var(--vhh-gold),
-    0 2px 0 0 var(--vhh-gold),
-    -2px 0 0 0 var(--vhh-gold),
-    2px 0 0 0 var(--vhh-gold),
-    3px 3px 0 0 var(--vhh-pink);
-}
-
-.vhh-dates-line {
-  font-family: 'Press Start 2P', monospace;
-  font-size: clamp(0.5rem, 0.68vw, 0.6rem);
-  line-height: 1.5;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--vhh-gold);
-  margin: 0;
-}
-
-.vhh-section.is-complete .vhh-dates-line { color: var(--vhh-green); }
-
-.vhh-controls-help {
-  margin: 0;
-  font-family: 'Press Start 2P', monospace;
-  font-size: clamp(0.46rem, 0.62vw, 0.54rem);
-  line-height: 1.6;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(0, 229, 255, 0.78);
 }
 
 /* --- RIGHT COLUMN / FULLSCREEN PLAY STAGE --- */
@@ -823,7 +621,6 @@
   gap: 0.55rem;
 }
 
-/* Pixel-Framed Play HUD Pill */
 .vhh-play-hud-pill {
   display: inline-flex;
   align-items: center;
@@ -886,7 +683,7 @@
   transform: translate3d(2px, 2px, 0);
 }
 
-/* --- CUSTOM 4-LAYER VIDYUT 2027 GAME BOY RIG + PULSING SOFT EDGE GLOW --- */
+/* Custom 4-Layer Vidyut 2027 Game Boy Rig + Pulsing Edge Glow */
 .vhh-handheld-tilt-rig {
   position: relative;
   width: min(100%, 880px);
@@ -897,7 +694,6 @@
   width: min(98vw, calc(86dvh * (16 / 9)), 1180px);
 }
 
-/* Soft Neon Edge Glow Around Device (Pulses via Opacity Only) */
 .vhh-device-pulse-glow {
   position: absolute;
   inset: 2% -1% 2% -1%;
@@ -1016,7 +812,6 @@
   transform: scale(0.91) translate3d(0, 3px, 0);
 }
 
-/* Stepped Pixel Idle Screen Play Badge */
 .vhh-screen-play-overlay {
   position: absolute;
   left: 23.28%;
@@ -1044,13 +839,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.72rem 1.25rem;
+  padding: 0.72rem 1.35rem;
   border-radius: 0;
   background: #150836;
   color: var(--vhh-white);
   font-family: 'Press Start 2P', monospace;
-  font-size: clamp(0.56rem, 0.85vw, 0.72rem);
-  letter-spacing: 0.08em;
+  font-size: clamp(0.58rem, 0.85vw, 0.72rem);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   box-shadow:
     0 -3px 0 0 var(--vhh-gold),
@@ -1272,7 +1067,7 @@
 }
 
 .vhh-mobile-picker-card {
-  width: min(100%, 380px);
+  width: min(100%, 360px);
   background: #140930;
   border-radius: 0;
   padding: 1.35rem;
@@ -1296,7 +1091,7 @@
 
 .vhh-picker-eyebrow {
   font-family: 'Press Start 2P', monospace;
-  font-size: 0.56rem;
+  font-size: 0.54rem;
   letter-spacing: 0.1em;
   color: var(--vhh-cyan);
 }
@@ -1321,7 +1116,7 @@
 .vhh-picker-title {
   margin: 0;
   font-family: 'Press Start 2P', monospace;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   line-height: 1.45;
   color: var(--vhh-white);
 }
@@ -1330,7 +1125,7 @@
   appearance: none;
   width: 100%;
   text-align: left;
-  padding: 0.9rem 1rem;
+  padding: 0.85rem 1rem;
   border-radius: 0;
   border: none;
   background: #1c0c42;
@@ -1372,12 +1167,12 @@
 .vhh-opt-copy {
   display: flex;
   flex-direction: column;
-  gap: 0.28rem;
+  gap: 0.25rem;
 }
 
 .vhh-opt-copy strong {
   font-family: 'Press Start 2P', monospace;
-  font-size: 0.62rem;
+  font-size: 0.6rem;
   line-height: 1.35;
 }
 
@@ -1392,21 +1187,13 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 0.8rem;
+  gap: 0.85rem;
   padding: 0.4rem 0;
 }
 
 .vhh-rotate-phone-icon {
   font-size: 2.2rem;
   animation: vhhTiltSideways 1.8s ease-in-out infinite;
-}
-
-.vhh-rotate-desc {
-  margin: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 0.84rem;
-  line-height: 1.5;
-  color: var(--vhh-muted);
 }
 
 @keyframes vhhTiltSideways {
@@ -1447,17 +1234,17 @@
   font-weight: 700;
 }
 
-/* --- PIXEL BOTTOM SCROLL GUIDE (Lifted Above the Pixel Runner Track) --- */
+/* --- MINIMAL PIXEL SCROLL BAR (Lifted Above the Pixel Runner Track) --- */
 .vhh-scroll-dock {
   position: absolute;
   bottom: clamp(2.15rem, 4.2vh, 2.85rem);
   left: 50%;
   transform: translateX(-50%);
   z-index: 9;
-  width: min(350px, 84vw);
-  padding: 0.55rem 0.9rem 0.62rem;
+  width: min(240px, 72vw);
+  padding: 0.48rem 0.85rem 0.55rem;
   border-radius: 0;
-  background: rgba(16, 7, 5, 0.9);
+  background: rgba(16, 7, 5, 0.88);
   box-shadow:
     0 -2px 0 0 var(--vhh-ember),
     0 2px 0 0 var(--vhh-ember),
@@ -1466,13 +1253,13 @@
     4px 4px 0 0 rgba(0, 0, 0, 0.75);
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.4rem;
   pointer-events: none;
   transition: background-color 450ms ease, box-shadow 450ms ease;
 }
 
 .vhh-section.is-ignited .vhh-scroll-dock {
-  background: rgba(16, 7, 40, 0.92);
+  background: rgba(16, 7, 40, 0.9);
   box-shadow:
     0 -2px 0 0 var(--vhh-cyan),
     0 2px 0 0 var(--vhh-cyan),
@@ -1491,7 +1278,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   font-family: 'Press Start 2P', monospace;
-  font-size: clamp(0.45rem, 0.68vw, 0.56rem);
+  font-size: clamp(0.45rem, 0.65vw, 0.54rem);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--vhh-white);
@@ -1503,11 +1290,9 @@
   transition: color 450ms ease;
 }
 
-.vhh-section.is-ignited .vhh-scroll-arrow {
-  color: var(--vhh-cyan);
-}
+.vhh-section.is-ignited .vhh-scroll-arrow { color: var(--vhh-cyan); }
 
-.vhh-scroll-prompt { flex: 1; text-align: center; white-space: nowrap; }
+.vhh-scroll-prompt { flex: 1; text-align: center; }
 
 .vhh-scroll-pct {
   color: var(--vhh-ember);
@@ -1517,9 +1302,7 @@
   transition: color 450ms ease;
 }
 
-.vhh-section.is-ignited .vhh-scroll-pct {
-  color: var(--vhh-gold);
-}
+.vhh-section.is-ignited .vhh-scroll-pct { color: var(--vhh-gold); }
 
 .vhh-scroll-track {
   width: 100%;
@@ -1550,22 +1333,17 @@
 
 /* Responsive Breakpoints (Idle View) */
 @media (max-width: 960px) {
-  .vhh-cartridge-chrome {
-    display: none;
-  }
-
   .vhh-split-grid {
     grid-template-columns: 1fr;
     justify-items: center;
     align-content: center;
     padding: 76px 0.85rem 84px;
-    gap: 0.9rem;
+    gap: 1rem;
   }
 
   .vhh-editorial-col,
   .vhh-title-mover,
-  .vhh-editorial-body,
-  .vhh-meta-footer {
+  .vhh-editorial-body {
     align-items: center;
     text-align: center;
   }
@@ -1573,24 +1351,17 @@
   .vhh-story-block {
     border-left: none;
     padding-left: 0;
-    margin-bottom: 0.75rem;
+    margin-bottom: 1rem;
   }
 
   .vhh-story-paragraph {
-    font-size: 0.84rem;
-    line-height: 1.52;
-  }
-
-  .vhh-game-callout {
-    max-width: 350px;
-    padding: 0.72rem 1rem;
+    font-size: 0.86rem;
+    line-height: 1.54;
   }
 
   .vhh-callout-arrow { transform: rotate(90deg); }
   .vhh-game-callout:hover .vhh-callout-arrow { transform: rotate(90deg) translate3d(4px, 0, 0); }
 
-  .vhh-meta-footer { margin-top: 0.75rem; gap: 0.55rem; }
-  .vhh-controls-help { display: none; }
   .vhh-device-col { width: 100%; }
   .vhh-handheld-tilt-rig { width: min(100vw, 620px); }
 }
@@ -1598,7 +1369,7 @@
 @media (max-width: 640px) {
   .vhh-seamless-bridge { margin-top: -22vh; }
   .vhh-col-word { font-size: clamp(2.35rem, 11.5vw, 3.4rem); }
-  .vhh-screen-play-badge { padding: 0.52rem 0.9rem; font-size: 0.48rem; }
+  .vhh-screen-play-badge { padding: 0.52rem 1rem; font-size: 0.5rem; }
   .vhh-scroll-dock { bottom: 2.3rem; }
 }
 
@@ -1617,7 +1388,6 @@
 .vhh-section.is-reduced-motion .vhh-copy-neon,
 .vhh-section.is-reduced-motion .vhh-bg-marquee,
 .vhh-section.is-reduced-motion .vhh-retro-floor-wrap,
-.vhh-section.is-reduced-motion .vhh-cartridge-chrome,
 .vhh-section.is-reduced-motion .vhh-editorial-body,
 .vhh-section.is-reduced-motion .vhh-device-col {
   opacity: 1 !important;

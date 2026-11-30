@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './HeroParallax.css';
 
 import skyImg from './assets/sky.webp';
@@ -10,11 +10,17 @@ const SUBTITLE_DEFAULT = 'NATIONAL LEVEL MULTIFEST';
 const SUBTITLE_HOVER = 'BE THE CHANGE';
 const SCRAMBLE_GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789•⚡';
 
-const ScrambleSubtitle = ({ isHovered }) => {
+// 1. Scramble Subtitle (Static text on mobile/touch; kinetic scramble on desktop hover)
+const ScrambleSubtitle = memo(({ isHovered, isMobile }) => {
   const [displayText, setDisplayText] = useState(SUBTITLE_DEFAULT);
   const rafRef = useRef(null);
 
   useEffect(() => {
+    if (isMobile) {
+      setDisplayText(SUBTITLE_DEFAULT);
+      return;
+    }
+
     const targetText = isHovered ? SUBTITLE_HOVER : SUBTITLE_DEFAULT;
     let frame = 0;
     const totalFrames = 18;
@@ -48,21 +54,105 @@ const ScrambleSubtitle = ({ isHovered }) => {
     rafRef.current = requestAnimationFrame(step);
 
     return () => cancelAnimationFrame(rafRef.current);
-  }, [isHovered]);
+  }, [isHovered, isMobile]);
 
   return (
-    <p className={`vidyut-top-subtitle ${isHovered ? 'subtitle-energized' : ''}`}>
+    <p className={`vidyut-top-subtitle ${!isMobile && isHovered ? 'subtitle-energized' : ''}`}>
       {displayText}
     </p>
   );
-};
+});
 
-const InteractiveVidyutTitle = ({ text = 'VIDYUT' }) => {
+// 2. Isolated Memoized Countdown (1-second ticks never re-render HeroParallax or the SVG arc)
+const HeroCountdown = memo(({ targetTimestamp, isHeroVisible, isMobile, countdownLayerRef }) => {
+  const dockRef = useRef(null);
+  const [timeLeft, setTimeLeft] = useState({
+    days: '00',
+    hours: '00',
+    minutes: '00',
+    seconds: '00',
+  });
+
+  useEffect(() => {
+    if (!isHeroVisible) return;
+
+    const updateTimer = () => {
+      const diff = Math.max(targetTimestamp - Date.now(), 0);
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const minutes = Math.floor((diff / 1000 / 60) % 60);
+      const seconds = Math.floor((diff / 1000) % 60);
+
+      setTimeLeft({
+        days: String(days).padStart(2, '0'),
+        hours: String(hours).padStart(2, '0'),
+        minutes: String(minutes).padStart(2, '0'),
+        seconds: String(seconds).padStart(2, '0'),
+      });
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [targetTimestamp, isHeroVisible]);
+
+  const handleDockMouseMove = useCallback(
+    (e) => {
+      if (isMobile) return;
+      const el = dockRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty('--dx', `${e.clientX - rect.left}px`);
+      el.style.setProperty('--dy', `${e.clientY - rect.top}px`);
+    },
+    [isMobile]
+  );
+
+  return (
+    <div ref={countdownLayerRef} className="hero-countdown-wrapper">
+      <div
+        ref={dockRef}
+        className="countdown-liquid-strip"
+        onMouseMove={handleDockMouseMove}
+      >
+        <div className="countdown-surface-sheen" />
+
+        <div className="countdown-cell">
+          <span className="countdown-value">{timeLeft.days}</span>
+          <span className="countdown-label">DAYS</span>
+        </div>
+
+        <span className="countdown-divider" />
+
+        <div className="countdown-cell">
+          <span className="countdown-value">{timeLeft.hours}</span>
+          <span className="countdown-label">HRS</span>
+        </div>
+
+        <span className="countdown-divider" />
+
+        <div className="countdown-cell">
+          <span className="countdown-value">{timeLeft.minutes}</span>
+          <span className="countdown-label">MIN</span>
+        </div>
+
+        <span className="countdown-divider" />
+
+        <div className="countdown-cell">
+          <span className="countdown-value">{timeLeft.seconds}</span>
+          <span className="countdown-label">SEC</span>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+const InteractiveVidyutTitle = memo(({ text = 'VIDYUT', isMobile }) => {
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const letterRefs = useRef([]);
 
   const handleLetterMove = (e, idx) => {
-    if (window.innerWidth <= 768) return;
+    if (isMobile) return;
     const el = letterRefs.current[idx];
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -87,7 +177,7 @@ const InteractiveVidyutTitle = ({ text = 'VIDYUT' }) => {
   return (
     <h1 className="vidyut-main-title" aria-label={text}>
       {text.split('').map((char, idx) => {
-        const dist = hoveredIdx !== null ? Math.abs(hoveredIdx - idx) : null;
+        const dist = !isMobile && hoveredIdx !== null ? Math.abs(hoveredIdx - idx) : null;
         const neighborClass =
           dist === 1 ? 'letter-neighbor-1' : dist === 2 ? 'letter-neighbor-2' : '';
 
@@ -95,10 +185,10 @@ const InteractiveVidyutTitle = ({ text = 'VIDYUT' }) => {
           <span
             key={idx}
             ref={(el) => (letterRefs.current[idx] = el)}
-            className={`vidyut-char ${hoveredIdx === idx ? 'letter-active' : ''} ${neighborClass}`}
+            className={`vidyut-char ${!isMobile && hoveredIdx === idx ? 'letter-active' : ''} ${neighborClass}`}
             data-char={char}
             style={{ '--char-index': idx }}
-            onMouseEnter={() => setHoveredIdx(idx)}
+            onMouseEnter={() => !isMobile && setHoveredIdx(idx)}
             onMouseMove={(e) => handleLetterMove(e, idx)}
             onMouseLeave={() => handleLetterLeave(idx)}
           >
@@ -108,7 +198,7 @@ const InteractiveVidyutTitle = ({ text = 'VIDYUT' }) => {
       })}
     </h1>
   );
-};
+});
 
 const playSynthesizedGroundSlam = (sharedAudioCtx) => {
   try {
@@ -183,6 +273,9 @@ const HeroParallax = ({
   impactSound = customImpactAudio,
   impactVolume = 0.9,
 }) => {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
+  );
   const [isCharacterHovered, setIsCharacterHovered] = useState(false);
   const [isHeroVisible, setIsHeroVisible] = useState(true);
   const [isTabVisible, setIsTabVisible] = useState(() =>
@@ -203,7 +296,6 @@ const HeroParallax = ({
   const scrollCueRef = useRef(null);
   const exitVeilRef = useRef(null);
   const fireLayerRef = useRef(null);
-  const dockRef = useRef(null);
   const canvasRef = useRef(null);
   const turbulenceRef = useRef(null);
   const clothTurbulenceRef = useRef(null);
@@ -234,12 +326,14 @@ const HeroParallax = ({
   const audioCtxRef = useRef(null);
   const hasTriggeredEntranceRef = useRef(false);
 
-  const [timeLeft, setTimeLeft] = useState({
-    days: '00',
-    hours: '00',
-    minutes: '00',
-    seconds: '00',
-  });
+  // Track mobile breakpoint cleanly
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 768px)');
+    const handleMq = (e) => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener('change', handleMq);
+    return () => mq.removeEventListener('change', handleMq);
+  }, []);
 
   // Pause Hero RAF loops when scrolled past runway or tab is hidden
   useEffect(() => {
@@ -265,7 +359,7 @@ const HeroParallax = ({
 
   const shouldRunLoops = isActive && isHeroVisible && isTabVisible;
 
-  // 1. Preload & GPU-Decode Textures, Fonts & slam.mp3, Then Signal `onReady()`
+  // 1. Preload & GPU-Decode Textures, Fonts & slam.mp3
   useEffect(() => {
     let cancelled = false;
 
@@ -377,46 +471,22 @@ const HeroParallax = ({
   }, [isActive]);
 
   const handleCharacterMouseEnter = useCallback(() => {
+    if (isMobile) return;
     setIsCharacterHovered(true);
     isCharacterHoveredRef.current = true;
     figureEdgeBurstRef.current = true;
-  }, []);
+  }, [isMobile]);
 
   const handleCharacterMouseLeave = useCallback(() => {
     setIsCharacterHovered(false);
     isCharacterHoveredRef.current = false;
   }, []);
 
-  // Countdown Timer (paused when hero is offscreen)
+  // Cursor Tracking (Desktop Only)
   useEffect(() => {
-    if (!isHeroVisible) return;
-
-    const updateTimer = () => {
-      const diff = Math.max(targetTimestamp - Date.now(), 0);
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-      const minutes = Math.floor((diff / 1000 / 60) % 60);
-      const seconds = Math.floor((diff / 1000) % 60);
-
-      setTimeLeft({
-        days: String(days).padStart(2, '0'),
-        hours: String(hours).padStart(2, '0'),
-        minutes: String(minutes).padStart(2, '0'),
-        seconds: String(seconds).padStart(2, '0'),
-      });
-    };
-
-    updateTimer();
-    const interval = setInterval(updateTimer, 1000);
-    return () => clearInterval(interval);
-  }, [targetTimestamp, isHeroVisible]);
-
-  // Cursor Tracking (Desktop, only while Hero is visible)
-  useEffect(() => {
-    if (!shouldRunLoops) return;
+    if (!shouldRunLoops || isMobile) return;
 
     const handlePointerMove = (e) => {
-      if (window.innerWidth <= 768) return;
       const px = e.clientX / window.innerWidth;
       const py = e.clientY / window.innerHeight;
       mouseTarget.current = { x: (px - 0.5) * 2, y: (py - 0.5) * 2 };
@@ -433,9 +503,9 @@ const HeroParallax = ({
       window.removeEventListener('pointermove', handlePointerMove);
       document.removeEventListener('mouseleave', handleMouseLeave);
     };
-  }, [shouldRunLoops]);
+  }, [shouldRunLoops, isMobile]);
 
-  // Main 60fps Engine
+  // Main 60fps Engine (Lightweight scroll exit veil on mobile + full parallax on desktop)
   useEffect(() => {
     if (!shouldRunLoops) return;
 
@@ -456,29 +526,23 @@ const HeroParallax = ({
     let rafId;
     const startTime = performance.now();
     let lastSvgFilterTime = 0;
-
-    // Cache initial mobile viewport height so mobile browser address-bar show/hide never causes layout jumps
     const lockedMobileHeight = window.innerHeight;
 
     const tick = (now) => {
       const elapsed = (now - startTime) * 0.001;
       const vw = window.innerWidth;
-      const isMobile = vw <= 768;
       const vh = isMobile ? lockedMobileHeight : window.innerHeight;
 
-      // Responsive lerp: snappy enough to track flick-scrolls without lagging behind
-      const lerpFactor = isMobile ? 0.22 : 0.16;
+      const lerpFactor = isMobile ? 0.24 : 0.16;
       scrollCurrent.current += (scrollTarget.current - scrollCurrent.current) * lerpFactor;
       if (Math.abs(scrollTarget.current - scrollCurrent.current) < 0.001) {
         scrollCurrent.current = scrollTarget.current;
       }
       const p = scrollCurrent.current;
 
-      // Guaranteed exit floor so fast flick-scrolls never outrun the fade-to-black veil
-      const pExit = Math.max(p, scrollTarget.current * 0.92);
-
-      // Smooth cubic ease-in-out dissolve from p = 0.22 -> 0.98
-      const rawFade = Math.max(0, Math.min((pExit - 0.22) / 0.76, 1));
+      // Unified GPU-composited exit dissolve on BOTH desktop & mobile
+      const pExit = Math.max(p, scrollTarget.current * 0.94);
+      const rawFade = Math.max(0, Math.min((pExit - 0.18) / 0.8, 1));
       const smoothFade = rawFade * rawFade * (3 - 2 * rawFade);
 
       if (exitVeilRef.current) {
@@ -488,7 +552,6 @@ const HeroParallax = ({
         fireLayerRef.current.style.opacity = `${Math.max(0, 1 - smoothFade * 1.35).toFixed(4)}`;
       }
 
-      // Skip inner parallax math once completely dissolved to black
       if (smoothFade >= 0.999) {
         rafId = requestAnimationFrame(tick);
         return;
@@ -499,15 +562,15 @@ const HeroParallax = ({
       cur.x = isMobile ? 0 : cur.x + (tgt.x - cur.x) * 0.07;
       cur.y = isMobile ? 0 : cur.y + (tgt.y - cur.y) * 0.07;
 
-      const hoverTarget = isCharacterHoveredRef.current ? 1 : 0;
+      const hoverTarget = !isMobile && isCharacterHoveredRef.current ? 1 : 0;
       characterShineCurrentRef.current += (hoverTarget - characterShineCurrentRef.current) * 0.08;
-      const shine = characterShineCurrentRef.current;
+      const shine = isMobile ? 0 : characterShineCurrentRef.current;
 
       const sunPulse = (Math.sin(elapsed * 1.05) + 1) * 0.5;
       const idleBreath = Math.sin(elapsed * 1.15);
       const idleSway = Math.cos(elapsed * 0.75);
 
-      // 1. Throttled SVG Heat Haze & Cloth Sway Turbulence (Desktop Only, Resting Hero)
+      // 1. Throttled SVG Heat Haze & Cloth Sway Turbulence (Desktop Only)
       if (!prefersReducedMotion && !isMobile && p < 0.22 && now - lastSvgFilterTime > 66) {
         lastSvgFilterTime = now;
         if (turbulenceRef.current) {
@@ -525,78 +588,85 @@ const HeroParallax = ({
         }
       }
 
-      // 2. Sky & GPU Solar Corona Pulse
-      if (skyRef.current) {
-        const skyY = p * 120 - cur.y * 10;
-        const skyX = -cur.x * 14 + (isMobile ? 0 : idleSway * 4);
-        const skyScale = 1.06 + sunPulse * 0.015 - p * 0.05;
-        skyRef.current.style.transform = `translate3d(${skyX.toFixed(1)}px, ${skyY.toFixed(
-          1
-        )}px, 0) scale(${skyScale.toFixed(3)})`;
-      }
+      // 2. Desktop Parallax Layers
+      let mShiftX = 0;
+      let mShiftY = 0;
 
-      if (sunPulseAuraRef.current) {
-        sunPulseAuraRef.current.style.opacity = `${0.32 + sunPulse * 0.38}`;
-        sunPulseAuraRef.current.style.transform = `translate3d(${-cur.x * 14}px, ${
-          p * 120
-        }px, 0) scale(${0.92 + sunPulse * 0.16})`;
-      }
-
-      // 3. Title Lockup
-      if (titleLayerRef.current) {
-        const tY = p * 165;
-        const tScale = 1 - p * 0.1;
-        const tOpacity = Math.max(1 - smoothFade * 1.35, 0);
-        titleLayerRef.current.style.transform = `translate3d(${-cur.x * 5}px, ${tY.toFixed(
-          1
-        )}px, 0) scale(${tScale.toFixed(3)})`;
-        titleLayerRef.current.style.opacity = `${tOpacity}`;
-      }
-
-      // 4. Mountain, Character & Lower Skirt Sway Layers
-      const mRotY = cur.x * 3.2 + idleSway * 0.5;
-      const mRotX = -cur.y * 2.0;
-      const mShiftX = cur.x * 10;
-      const mShiftY = p * -38 + (isMobile ? 0 : idleBreath * 3.5) + cur.y * 5;
-      const mScale = 1.02 + p * 0.11;
-      const scenePlaneTransform = isMobile
-        ? `translate3d(0px, ${mShiftY.toFixed(1)}px, 0) scale(${mScale.toFixed(3)})`
-        : `perspective(1200px) translate3d(${mShiftX.toFixed(1)}px, ${mShiftY.toFixed(
+      if (!isMobile) {
+        if (skyRef.current) {
+          const skyY = p * 120 - cur.y * 10;
+          const skyX = -cur.x * 14 + idleSway * 4;
+          const skyScale = 1.06 + sunPulse * 0.015 - p * 0.05;
+          skyRef.current.style.transform = `translate3d(${skyX.toFixed(1)}px, ${skyY.toFixed(
             1
-          )}px, 0) rotateX(${mRotX.toFixed(2)}deg) rotateY(${mRotY.toFixed(2)}deg) scale(${mScale.toFixed(
-            3
-          )})`;
+          )}px, 0) scale(${skyScale.toFixed(3)})`;
+        }
 
-      if (mountainRef.current) mountainRef.current.style.transform = scenePlaneTransform;
-      if (heatHazeLayerRef.current && !isMobile) {
-        heatHazeLayerRef.current.style.transform = scenePlaneTransform;
-      }
+        if (sunPulseAuraRef.current) {
+          sunPulseAuraRef.current.style.opacity = `${0.32 + sunPulse * 0.38}`;
+          sunPulseAuraRef.current.style.transform = `translate3d(${-cur.x * 14}px, ${
+            p * 120
+          }px, 0) scale(${0.92 + sunPulse * 0.16})`;
+        }
 
-      const charFilter = `brightness(${(0.96 + shine * 0.28).toFixed(3)}) contrast(${(
-        1.06 +
-        shine * 0.08
-      ).toFixed(3)}) saturate(${(1.04 + shine * 0.24).toFixed(3)})`;
+        if (titleLayerRef.current) {
+          const tY = p * 165;
+          const tScale = 1 - p * 0.1;
+          const tOpacity = Math.max(1 - smoothFade * 1.35, 0);
+          titleLayerRef.current.style.transform = `translate3d(${-cur.x * 5}px, ${tY.toFixed(
+            1
+          )}px, 0) scale(${tScale.toFixed(3)})`;
+          titleLayerRef.current.style.opacity = `${tOpacity}`;
+        }
 
-      if (characterLayerRef.current) {
-        characterLayerRef.current.style.transform = scenePlaneTransform;
-        if (!isMobile) {
+        const mRotY = cur.x * 3.2 + idleSway * 0.5;
+        const mRotX = -cur.y * 2.0;
+        mShiftX = cur.x * 10;
+        mShiftY = p * -38 + idleBreath * 3.5 + cur.y * 5;
+        const mScale = 1.02 + p * 0.11;
+        const scenePlaneTransform = `perspective(1200px) translate3d(${mShiftX.toFixed(
+          1
+        )}px, ${mShiftY.toFixed(1)}px, 0) rotateX(${mRotX.toFixed(2)}deg) rotateY(${mRotY.toFixed(
+          2
+        )}deg) scale(${mScale.toFixed(3)})`;
+
+        if (mountainRef.current) mountainRef.current.style.transform = scenePlaneTransform;
+        if (heatHazeLayerRef.current) heatHazeLayerRef.current.style.transform = scenePlaneTransform;
+
+        const charFilter = `brightness(${(0.96 + shine * 0.28).toFixed(3)}) contrast(${(
+          1.06 +
+          shine * 0.08
+        ).toFixed(3)}) saturate(${(1.04 + shine * 0.24).toFixed(3)})`;
+
+        if (characterLayerRef.current) {
+          characterLayerRef.current.style.transform = scenePlaneTransform;
           characterLayerRef.current.style.filter = charFilter;
         }
-      }
-      if (characterSkirtSwayRef.current && !isMobile) {
-        characterSkirtSwayRef.current.style.transform = scenePlaneTransform;
-        characterSkirtSwayRef.current.style.filter = `url(#theyamClothSway) ${charFilter}`;
-      }
-      if (characterAuraRef.current) {
-        characterAuraRef.current.style.opacity = `${(0.12 + shine * 0.68).toFixed(3)}`;
-        characterAuraRef.current.style.transform = `translate3d(${mShiftX.toFixed(
-          1
-        )}px, ${mShiftY.toFixed(1)}px, 0) scale(${(0.95 + shine * 0.22).toFixed(3)})`;
+        if (characterSkirtSwayRef.current) {
+          characterSkirtSwayRef.current.style.transform = scenePlaneTransform;
+          characterSkirtSwayRef.current.style.filter = `url(#theyamClothSway) ${charFilter}`;
+        }
+        if (characterAuraRef.current) {
+          characterAuraRef.current.style.opacity = `${(0.12 + shine * 0.68).toFixed(3)}`;
+          characterAuraRef.current.style.transform = `translate3d(${mShiftX.toFixed(
+            1
+          )}px, ${mShiftY.toFixed(1)}px, 0) scale(${(0.95 + shine * 0.22).toFixed(3)})`;
+        }
+
+        if (countdownLayerRef.current) {
+          countdownLayerRef.current.style.transform = `translate3d(0, ${p * 75}px, 0)`;
+          countdownLayerRef.current.style.opacity = `${Math.max(1 - smoothFade * 1.6, 0)}`;
+        }
+
+        if (scrollCueRef.current) {
+          const cueFade = Math.max(0, 1 - p * 6);
+          scrollCueRef.current.style.opacity = `${cueFade}`;
+        }
       }
 
-      // 5. Continuous Packed Orbit + Comet
+      // 3. Continuous Packed Orbit + Comet
       const cx = vw * 0.5;
-      const cy = isMobile ? vh * 0.6 : vh * 0.58;
+      const cy = isMobile ? vh * 0.56 : vh * 0.58;
       const radiusX = isMobile
         ? Math.min(vw * 0.44, 240)
         : Math.min(Math.max(vw * 0.36, 220), 560);
@@ -613,14 +683,13 @@ const HeroParallax = ({
 
       const seesawDeg =
         (prefersReducedMotion ? 0 : Math.sin(elapsed * 0.85) * 4.2) + cur.x * 4.5;
-      const orbitOpacity = Math.max(1 - smoothFade * 1.4, 0);
 
       if (orbitPlaneContainerRef.current) {
         orbitPlaneContainerRef.current.style.transformOrigin = `${cx}px ${cy}px`;
         orbitPlaneContainerRef.current.style.transform = `translate3d(${mShiftX.toFixed(
           1
         )}px, ${mShiftY.toFixed(1)}px, 0) rotateZ(${seesawDeg.toFixed(2)}deg)`;
-        orbitPlaneContainerRef.current.style.opacity = `${orbitOpacity}`;
+        orbitPlaneContainerRef.current.style.opacity = `${Math.max(1 - smoothFade * 1.4, 0)}`;
       }
 
       if (frontSvgRef.current) {
@@ -689,16 +758,6 @@ const HeroParallax = ({
         el.style.opacity = edgeFade.toFixed(3);
       }
 
-      if (countdownLayerRef.current) {
-        countdownLayerRef.current.style.transform = `translate3d(0, ${p * 75}px, 0)`;
-        countdownLayerRef.current.style.opacity = `${Math.max(1 - smoothFade * 1.6, 0)}`;
-      }
-
-      if (scrollCueRef.current) {
-        const cueFade = Math.max(0, 1 - p * 6);
-        scrollCueRef.current.style.opacity = `${cueFade}`;
-      }
-
       rafId = requestAnimationFrame(tick);
     };
 
@@ -708,9 +767,9 @@ const HeroParallax = ({
       cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', handleScroll);
     };
-  }, [shouldRunLoops, ribbonChars]);
+  }, [shouldRunLoops, isMobile, ribbonChars]);
 
-  // Procedural Fire Plumes + Shockwave Embers (completely halted offscreen / tab hidden / reduced motion)
+  // Procedural Fire Plumes + Shockwave Embers
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -723,7 +782,6 @@ const HeroParallax = ({
     }
 
     let animationFrameId;
-    const isMobile = window.innerWidth <= 768;
 
     const setCanvasSize = () => {
       canvas.width = window.innerWidth;
@@ -731,7 +789,6 @@ const HeroParallax = ({
     };
     setCanvasSize();
 
-    // Only resize canvas on horizontal orientation/width changes so mobile address-bar scroll doesn't reset/stutter
     let lastWidth = window.innerWidth;
     const handleResize = () => {
       if (window.innerWidth !== lastWidth) {
@@ -850,8 +907,8 @@ const HeroParallax = ({
       }
     }
 
-    const flameCount = isMobile ? 10 : Math.min(Math.floor(window.innerWidth / 22), 58);
-    const emberCount = isMobile ? 22 : Math.min(Math.floor(window.innerWidth / 11), 135);
+    const flameCount = isMobile ? 8 : Math.min(Math.floor(window.innerWidth / 22), 58);
+    const emberCount = isMobile ? 18 : Math.min(Math.floor(window.innerWidth / 11), 135);
 
     const flames = Array.from({ length: flameCount }, () => new FlamePlume());
     const embers = Array.from({ length: emberCount }, () => new Ember());
@@ -859,24 +916,22 @@ const HeroParallax = ({
     let hoverSpawnTicker = 0;
 
     const renderLoop = () => {
-      const scrollBoost = scrollCurrent.current;
+      const scrollBoost = isMobile ? 0 : scrollCurrent.current;
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       if (scrollBoost < 0.88) {
-        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalCompositeOperation = isMobile ? 'source-over' : 'lighter';
 
         if (shockwaveBurstRef.current) {
           shockwaveBurstRef.current = false;
-          const burstSlice = isMobile ? 10 : 55;
+          const burstSlice = isMobile ? 8 : 55;
           embers.slice(0, burstSlice).forEach((e) => e.blastFromImpact());
         }
 
-        if (figureEdgeBurstRef.current) {
+        if (figureEdgeBurstRef.current && !isMobile) {
           figureEdgeBurstRef.current = false;
-          const startIdx = isMobile ? 10 : 55;
-          const endIdx = isMobile ? 18 : 82;
-          embers.slice(startIdx, endIdx).forEach((e) => e.spawnFromCharacterEdge());
+          embers.slice(55, 82).forEach((e) => e.spawnFromCharacterEdge());
         }
 
         if (isCharacterHoveredRef.current && !isMobile) {
@@ -907,16 +962,7 @@ const HeroParallax = ({
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener('resize', handleResize);
     };
-  }, [shouldRunLoops]);
-
-  const handleDockMouseMove = (e) => {
-    if (window.innerWidth <= 768) return;
-    const el = dockRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    el.style.setProperty('--dx', `${e.clientX - rect.left}px`);
-    el.style.setProperty('--dy', `${e.clientY - rect.top}px`);
-  };
+  }, [shouldRunLoops, isMobile]);
 
   const rigGateStyle = isActive
     ? { opacity: 1, visibility: 'visible' }
@@ -924,126 +970,132 @@ const HeroParallax = ({
 
   return (
     <div className="hero-section-root">
-      {/* SVG Filters */}
-      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
-        <defs>
-          <filter id="superheroDropBlur" x="-10%" y="-30%" width="120%" height="160%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="0 26" />
-          </filter>
+      {/* SVG Filters (Desktop Only — skipped on mobile) */}
+      {!isMobile && (
+        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+          <defs>
+            <filter id="superheroDropBlur" x="-10%" y="-30%" width="120%" height="160%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="0 26" />
+            </filter>
 
-          <filter id="volcanicHeatHaze" x="-5%" y="-5%" width="110%" height="110%">
-            <feTurbulence
-              ref={turbulenceRef}
-              type="fractalNoise"
-              baseFrequency="0.012 0.055"
-              numOctaves="2"
-              seed="7"
-              result="hazeNoise"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="hazeNoise"
-              scale="9"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
+            <filter id="volcanicHeatHaze" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence
+                ref={turbulenceRef}
+                type="fractalNoise"
+                baseFrequency="0.012 0.055"
+                numOctaves="2"
+                seed="7"
+                result="hazeNoise"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="hazeNoise"
+                scale="9"
+                xChannelSelector="R"
+                yChannelSelector="G"
+              />
+            </filter>
 
-          <filter id="theyamClothSway" x="-5%" y="-5%" width="110%" height="110%">
-            <feTurbulence
-              ref={clothTurbulenceRef}
-              type="fractalNoise"
-              baseFrequency="0.016 0.028"
-              numOctaves="2"
-              seed="19"
-              result="clothNoise"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="clothNoise"
-              scale="11"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
+            <filter id="theyamClothSway" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence
+                ref={clothTurbulenceRef}
+                type="fractalNoise"
+                baseFrequency="0.016 0.028"
+                numOctaves="2"
+                seed="19"
+                result="clothNoise"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="clothNoise"
+                scale="11"
+                xChannelSelector="R"
+                yChannelSelector="G"
+              />
+            </filter>
 
-          <filter id="orbitCometGlow" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="3.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-      </svg>
+            <filter id="orbitCometGlow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+        </svg>
+      )}
 
-      {/* --- UNIFIED HERO PARALLAX RUNWAY --- */}
+      {/* --- UNIFIED HERO RUNWAY (145vh sticky on Desktop; 132vh sticky on Mobile) --- */}
       <section className="hero-scroll-runway" ref={runwayRef}>
         <div className="hero-sticky-viewport">
           <div className={isActive ? 'hero-impact-rig' : ''} style={rigGateStyle}>
             <div className={isActive ? 'hero-camera-rig' : ''}>
-              {/* Layer 1: Sky & Solar Corona */}
+              {/* Layer 1: Sky & Sun Background */}
               <div className={isActive ? 'parallax-layer-wrapper awaken-sky' : 'parallax-layer-wrapper'}>
                 <div
                   ref={skyRef}
                   className="parallax-layer layer-sky"
                   style={{ backgroundImage: `url(${skyImg})` }}
                 />
-                <div ref={sunPulseAuraRef} className="solar-corona-pulse" />
+                {!isMobile && <div ref={sunPulseAuraRef} className="solar-corona-pulse" />}
               </div>
 
-              {isActive && <div className="superhero-impact-flash" />}
+              {isActive && !isMobile && <div className="superhero-impact-flash" />}
 
               {/* Layer 2: Subtitle + VIDYUT */}
               <div className={isActive ? 'parallax-layer-wrapper awaken-title' : 'parallax-layer-wrapper'}>
                 <div ref={titleLayerRef} className="hero-poster-layout">
                   <div className="vidyut-poster-lockup">
-                    <ScrambleSubtitle isHovered={isCharacterHovered} />
+                    <ScrambleSubtitle isHovered={isCharacterHovered} isMobile={isMobile} />
                     <div className="vidyut-glitch-wrapper">
-                      <InteractiveVidyutTitle text="VIDYUT" />
+                      <InteractiveVidyutTitle text="VIDYUT" isMobile={isMobile} />
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Layer 3: Mountain + Heat Haze */}
+              {/* Layer 3: Mountains */}
               <div className={isActive ? 'parallax-layer-wrapper awaken-mountain' : 'parallax-layer-wrapper'}>
                 <div
                   ref={mountainRef}
                   className="parallax-layer layer-mountain"
                   style={{ backgroundImage: `url(${mountainTheyyamImg})` }}
                 />
-                <div
-                  ref={heatHazeLayerRef}
-                  className="parallax-layer layer-heat-haze"
-                  style={{ backgroundImage: `url(${mountainTheyyamImg})` }}
-                />
+                {!isMobile && (
+                  <div
+                    ref={heatHazeLayerRef}
+                    className="parallax-layer layer-heat-haze"
+                    style={{ backgroundImage: `url(${mountainTheyyamImg})` }}
+                  />
+                )}
               </div>
 
-              <div ref={characterAuraRef} className="theyyam-hover-radiance" />
+              {!isMobile && <div ref={characterAuraRef} className="theyyam-hover-radiance" />}
 
-              {/* Layer 4: Theyyam Character */}
+              {/* Layer 4: Theyyam Foreground */}
               <div className={isActive ? 'parallax-layer-wrapper superhero-land-enter' : 'parallax-layer-wrapper'}>
                 <div
                   ref={characterLayerRef}
                   className="parallax-layer layer-character-top layer-character-upper"
                   style={{ backgroundImage: `url(${theyyamCharacterImg})` }}
                 />
-                <div
-                  ref={characterSkirtSwayRef}
-                  className="parallax-layer layer-character-top layer-character-skirt-sway"
-                  style={{ backgroundImage: `url(${theyyamCharacterImg})` }}
-                />
+                {!isMobile && (
+                  <div
+                    ref={characterSkirtSwayRef}
+                    className="parallax-layer layer-character-top layer-character-skirt-sway"
+                    style={{ backgroundImage: `url(${theyyamCharacterImg})` }}
+                  />
+                )}
               </div>
 
-              <div
-                className="character-hover-hitbox"
-                onMouseEnter={handleCharacterMouseEnter}
-                onMouseLeave={handleCharacterMouseLeave}
-                onTouchStart={handleCharacterMouseEnter}
-                onTouchEnd={handleCharacterMouseLeave}
-                aria-label="Theyyam Figure"
-              />
+              {!isMobile && (
+                <div
+                  className="character-hover-hitbox"
+                  onMouseEnter={handleCharacterMouseEnter}
+                  onMouseLeave={handleCharacterMouseLeave}
+                  aria-label="Theyyam Figure"
+                />
+              )}
 
               {/* Layer 5: Date Orbit + Comet */}
               <div className={isActive ? 'parallax-layer-wrapper layer-orbit-front awaken-orbit' : 'parallax-layer-wrapper layer-orbit-front'}>
@@ -1053,13 +1105,13 @@ const HeroParallax = ({
                     <path
                       ref={frontCometTrailRef}
                       className="orbit-comet-trail"
-                      filter="url(#orbitCometGlow)"
+                      filter={isMobile ? undefined : 'url(#orbitCometGlow)'}
                     />
                     <circle
                       ref={frontCometHeadRef}
                       r="4"
                       className="orbit-comet-head"
-                      filter="url(#orbitCometGlow)"
+                      filter={isMobile ? undefined : 'url(#orbitCometGlow)'}
                     />
                   </svg>
 
@@ -1082,43 +1134,14 @@ const HeroParallax = ({
                 <canvas ref={canvasRef} className="fire-embers-canvas" />
               </div>
 
-              {/* Layer 7: Countdown */}
+              {/* Layer 7: Isolated Memoized Countdown */}
               <div className={isActive ? 'parallax-layer-wrapper awaken-countdown' : 'parallax-layer-wrapper'}>
-                <div ref={countdownLayerRef} className="hero-countdown-wrapper">
-                  <div
-                    ref={dockRef}
-                    className="countdown-liquid-strip"
-                    onMouseMove={handleDockMouseMove}
-                  >
-                    <div className="countdown-surface-sheen" />
-
-                    <div className="countdown-cell">
-                      <span className="countdown-value">{timeLeft.days}</span>
-                      <span className="countdown-label">DAYS</span>
-                    </div>
-
-                    <span className="countdown-divider" />
-
-                    <div className="countdown-cell">
-                      <span className="countdown-value">{timeLeft.hours}</span>
-                      <span className="countdown-label">HRS</span>
-                    </div>
-
-                    <span className="countdown-divider" />
-
-                    <div className="countdown-cell">
-                      <span className="countdown-value">{timeLeft.minutes}</span>
-                      <span className="countdown-label">MIN</span>
-                    </div>
-
-                    <span className="countdown-divider" />
-
-                    <div className="countdown-cell">
-                      <span className="countdown-value">{timeLeft.seconds}</span>
-                      <span className="countdown-label">SEC</span>
-                    </div>
-                  </div>
-                </div>
+                <HeroCountdown
+                  targetTimestamp={targetTimestamp}
+                  isHeroVisible={isHeroVisible}
+                  isMobile={isMobile}
+                  countdownLayerRef={countdownLayerRef}
+                />
               </div>
 
               {/* Layer 8: Scroll Cue */}
@@ -1135,7 +1158,7 @@ const HeroParallax = ({
             </div>
           </div>
 
-          {/* Single Unified Exit Veil (Smoothly fades entire Hero to #050101 on scroll) */}
+          {/* Unified GPU Exit Veil (Transitions smoothly into ThemeSection on scroll) */}
           <div ref={exitVeilRef} className="hero-exit-veil" />
         </div>
       </section>

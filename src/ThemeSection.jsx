@@ -26,7 +26,6 @@ const DEFAULT_CONSOLE_ASSETS = {
   actionButtonWebp: '/handheld/action-button.webp',
 };
 
-// Pixel runner sprite (matches the playable character from BE_THE_CHANGE_GAME_v2.html)
 const RUNNER_PAL = {
   R: '#e0533d',
   r: '#a8392b',
@@ -74,7 +73,6 @@ const ThemeSection = () => {
   const sectionRef = useRef(null);
   const marqueeWrapRef = useRef(null);
   const retroFloorRef = useRef(null);
-  const cartridgeChromeRef = useRef(null);
   const fxCanvasRef = useRef(null);
   const gameCanvasRef = useRef(null);
 
@@ -102,9 +100,8 @@ const ThemeSection = () => {
   const actionHitboxRef = useRef(null);
   const portraitActionBtnRef = useRef(null);
 
-  // Scroll Progress Guide Refs
+  // Minimal Scroll Progress Bar Refs
   const scrollDockRef = useRef(null);
-  const scrollPromptRef = useRef(null);
   const scrollPctRef = useRef(null);
   const scrollFillRef = useRef(null);
 
@@ -135,7 +132,6 @@ const ThemeSection = () => {
   const tiltTargetRef = useRef({ rx: -2, ry: -5 });
   const tiltCurrentRef = useRef({ rx: -2, ry: -5 });
   const dragStartRef = useRef(null);
-  const gyroActiveRef = useRef(false);
 
   // React UI State
   const [isPlaying, setIsPlaying] = useState(false);
@@ -143,7 +139,6 @@ const ThemeSection = () => {
   const [isIgnited, setIsIgnited] = useState(false);
   const [hasPlayedOnce, setHasPlayedOnce] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
-  const [gyroEnabled, setGyroEnabled] = useState(false);
   const [actionPressed, setActionPressed] = useState(false);
   const [hud, setHud] = useState({
     trash: 0,
@@ -605,46 +600,7 @@ const ThemeSection = () => {
     },
   });
 
-  // Opt-In Mobile Gyroscope Tilt
-  const toggleGyro = async () => {
-    if (gyroEnabled) {
-      gyroActiveRef.current = false;
-      setGyroEnabled(false);
-      tiltTargetRef.current = { rx: -2, ry: -5 };
-      return;
-    }
-    try {
-      if (
-        typeof DeviceOrientationEvent !== 'undefined' &&
-        typeof DeviceOrientationEvent.requestPermission === 'function'
-      ) {
-        const res = await DeviceOrientationEvent.requestPermission();
-        if (res !== 'granted') return;
-      }
-      gyroActiveRef.current = true;
-      setGyroEnabled(true);
-    } catch {
-      // Ignore
-    }
-  };
-
-  useEffect(() => {
-    if (!gyroEnabled) return;
-    const onOrient = (e) => {
-      if (!gyroActiveRef.current || isPlayingRef.current) return;
-      const gamma = Math.max(-25, Math.min(25, e.gamma || 0));
-      const beta = Math.max(-25, Math.min(25, (e.beta || 45) - 45));
-      tiltTargetRef.current = {
-        rx: -(beta / 25) * 6,
-        ry: (gamma / 25) * 6,
-      };
-    };
-    window.addEventListener('deviceorientation', onOrient, { passive: true });
-    return () => window.removeEventListener('deviceorientation', onOrient);
-  }, [gyroEnabled]);
-
   // ONE UNIFIED requestAnimationFrame LOOP (gsap.ticker)
-  // Drives: Lenis + Game Engine + 2.5D Tilt + Starfield + Sparks + Chimney Smoke + Scroll Pixel Runner
   useEffect(() => {
     const fxCanvas = fxCanvasRef.current;
     const fxCtx = fxCanvas ? fxCanvas.getContext('2d') : null;
@@ -683,7 +639,6 @@ const ThemeSection = () => {
       }
     }
 
-    // 16-bit twinkling starfield
     const starCount = isPhone ? 24 : 52;
     const stars = Array.from({ length: starCount }, (_, i) => ({
       x: Math.random() * fxW,
@@ -694,7 +649,6 @@ const ThemeSection = () => {
       cross: i % 7 === 0,
     }));
 
-    // Rising sparks: orange -> neon pink/cyan/yellow -> eco green
     const particleCount = isPhone ? 20 : 44;
     const particles = Array.from({ length: particleCount }, () => ({
       x: Math.random() * fxW,
@@ -707,7 +661,6 @@ const ThemeSection = () => {
       isBurst: false,
     }));
 
-    // Pixelated chimney puffs leaking upward from the console
     const smokeWisps = Array.from({ length: isPhone ? 5 : 9 }, (_, i) => ({
       x: fxW * (isPhone ? 0.62 : 0.74) + (Math.random() - 0.5) * 28,
       y: fxH * 0.44 - i * 22,
@@ -717,7 +670,6 @@ const ThemeSection = () => {
       drift: 0.22 + Math.random() * 0.28,
     }));
 
-    // Scroll-driven pixel runner litter items & pickup popups
     const runnerLitter = RUNNER_LITTER_POSITIONS.map((pos, idx) => ({
       pos,
       type: idx % 3,
@@ -796,7 +748,6 @@ const ThemeSection = () => {
 
       if (!isInViewRef.current && !isPlayingRef.current) return;
 
-      // 2.5D Tilt
       if (deviceTiltRef.current && !prefersReducedMotion) {
         if (isPlayingRef.current) {
           deviceTiltRef.current.style.transform = 'none';
@@ -811,7 +762,6 @@ const ThemeSection = () => {
         }
       }
 
-      // Step direct-canvas pixel game
       if (gameEngineRef.current) {
         gameEngineRef.current.step(dt);
         if (isPlayingRef.current && gameEngineRef.current.getHoldProgress) {
@@ -821,7 +771,6 @@ const ThemeSection = () => {
         }
       }
 
-      // Unified FX Pass: Starfield + Chimney Puffs + Neon Sparks + Scroll Pixel Runner
       if (fxCtx && !prefersReducedMotion && !(isPlayingRef.current && fxW <= 920)) {
         fxCtx.clearRect(0, 0, fxW, fxH);
         const clean = cleanRatioRef.current;
@@ -842,7 +791,7 @@ const ThemeSection = () => {
           }
         }
 
-        // 1. Twinkling 16-bit Starfield (cyan, hot pink, acid yellow)
+        // 1. Twinkling 16-bit Starfield
         if (ignited) {
           for (let i = 0; i < stars.length; i++) {
             const st = stars[i];
@@ -869,7 +818,7 @@ const ThemeSection = () => {
           }
         }
 
-        // 2. Pixel Chimney Puffs leaking upward from the console
+        // 2. Pixel Chimney Puffs
         if (ignited && !factoryFixedRef.current) {
           const originX = fxW <= 960 ? fxW * 0.62 : fxW * 0.75;
           const originY = fxW <= 960 ? fxH * 0.54 : fxH * 0.43;
@@ -894,7 +843,7 @@ const ThemeSection = () => {
           }
         }
 
-        // 3. Rising Pixel Sparks (Orange pre lock-in -> Hot Pink / Cyan / Yellow post -> Green clean)
+        // 3. Rising Pixel Sparks
         for (let i = 0; i < particles.length; i++) {
           const p = particles[i];
           if (p.isBurst) {
@@ -1090,7 +1039,6 @@ const ThemeSection = () => {
 
       gsap.set(marqueeWrapRef.current, { opacity: 0 });
       gsap.set(retroFloorRef.current, { opacity: 0 });
-      gsap.set(cartridgeChromeRef.current, { opacity: 0 });
       gsap.set(editorialBodyRef.current, { opacity: 0, y: 26, pointerEvents: 'none' });
       gsap.set(scrollDockRef.current, { opacity: 1 });
 
@@ -1150,11 +1098,6 @@ const ThemeSection = () => {
             if (scrollPctRef.current) {
               scrollPctRef.current.textContent = `${pct}%`;
             }
-            if (scrollPromptRef.current) {
-              if (p < 0.34) scrollPromptRef.current.textContent = 'SCROLL TO IGNITE';
-              else if (p < 0.72) scrollPromptRef.current.textContent = 'ARCADE MODE ON';
-              else scrollPromptRef.current.textContent = 'PLAY OR SCROLL';
-            }
 
             prevProgressRef.current = p;
           },
@@ -1178,7 +1121,6 @@ const ThemeSection = () => {
         0.38
       );
 
-      // Phase 1 (0-34%): Assemble & crossfade thin-grey -> heavy MOLTEN ORANGE
       const count = slots.length;
       const letterDur = 0.16;
       const staggerStep = count > 1 ? (0.34 - letterDur) / (count - 1) : 0;
@@ -1229,12 +1171,10 @@ const ThemeSection = () => {
         gsap.set(neons[i], { opacity: 0 });
       });
 
-      // Phase 2 (35-46%): Crossfade CHANGE from Molten Orange -> Orange->Pink->Violet Neon Gradient
       tl.to(oranges, { opacity: 0, duration: 0.11, ease: 'power2.inOut' }, 0.35)
         .to(neons, { opacity: 1, duration: 0.11, ease: 'power2.inOut' }, 0.35)
         .to(retroFloorRef.current, { opacity: 1, duration: 0.26, ease: 'power2.out' }, 0.36)
         .to(marqueeWrapRef.current, { opacity: 1, duration: 0.3, ease: 'power2.out' }, 0.38)
-        .to(cartridgeChromeRef.current, { opacity: 1, duration: 0.28, ease: 'power2.out' }, 0.44)
         .fromTo(
           deviceEntranceRef.current,
           {
@@ -1277,7 +1217,7 @@ const ThemeSection = () => {
 
   // Idle Pointer / Touch Tilt
   const handleSectionPointerMove = (e) => {
-    if (isPlayingRef.current || prefersReducedMotion || gyroActiveRef.current) return;
+    if (isPlayingRef.current || prefersReducedMotion) return;
     if (e.pointerType === 'touch') return;
     const nx = (e.clientX / window.innerWidth - 0.5) * 2;
     const ny = (e.clientY / window.innerHeight - 0.5) * 2;
@@ -1288,7 +1228,7 @@ const ThemeSection = () => {
   };
 
   const handleSectionPointerLeave = () => {
-    if (isPlayingRef.current || gyroActiveRef.current) return;
+    if (isPlayingRef.current) return;
     tiltTargetRef.current = { rx: -2, ry: -5 };
   };
 
@@ -1313,7 +1253,7 @@ const ThemeSection = () => {
 
   const handleDeviceTouchEnd = () => {
     dragStartRef.current = null;
-    if (!isPlayingRef.current && !gyroActiveRef.current) {
+    if (!isPlayingRef.current) {
       tiltTargetRef.current = { rx: -2, ry: -5 };
     }
   };
@@ -1343,7 +1283,7 @@ const ThemeSection = () => {
         onPointerLeave={handleSectionPointerLeave}
         aria-label={`${prefix} ${word} Interactive Experience`}
       >
-        {/* Background Color Story: Warm Hero Orange (0-34%) -> Neon Pink/Cyan/Violet Arcade (34%+) -> Eco Green */}
+        {/* Background Color Story: Warm Hero Orange -> Neon Arcade -> Eco Green */}
         <div className="vhh-bg-layer vhh-bg-ember" aria-hidden="true" />
         <div
           className="vhh-bg-layer vhh-bg-arcade"
@@ -1356,7 +1296,7 @@ const ThemeSection = () => {
           aria-hidden="true"
         />
 
-        {/* Nostalgic Handheld Dot-Matrix Upper Texture */}
+        {/* Dot-Matrix Upper Texture */}
         <div className="vhh-dotmatrix-bg" aria-hidden="true" />
 
         {/* GPU-Animated 16-Bit Perspective Floor Grid + Neon Horizon Line */}
@@ -1367,15 +1307,7 @@ const ThemeSection = () => {
           </div>
         </div>
 
-        {/* Crisp Pixel-Font Corner Cartridge Labels (Press Start 2P) */}
-        <div ref={cartridgeChromeRef} className="vhh-cartridge-chrome" aria-hidden="true">
-          <span className="vhh-cart-tag tag-tl">SYS // V-27 CARTRIDGE</span>
-          <span className="vhh-cart-tag tag-tr">16-BIT ECO EDITION</span>
-          <span className="vhh-cart-tag tag-bl">CH-01 · INSERT COIN</span>
-          <span className="vhh-cart-tag tag-br">AMRITA · 22–24 JAN 2027</span>
-        </div>
-
-        {/* Opposing Outlined "CHANGE" Background Marquee (Cyan + Hot Pink) */}
+        {/* Opposing Outlined "CHANGE" Background Marquee */}
         <div ref={marqueeWrapRef} className="vhh-bg-marquee" aria-hidden="true">
           <div className="vhh-marquee-row row-left">
             <span>CHANGE · CHANGE · CHANGE · CHANGE · </span>
@@ -1399,7 +1331,7 @@ const ThemeSection = () => {
 
         {/* EDITORIAL + CUSTOM VIDYUT GAME BOY SPLIT GRID */}
         <div className="vhh-split-grid">
-          {/* LEFT COLUMN */}
+          {/* LEFT COLUMN: Title + Paragraph + Clean Play Button Only */}
           <div className="vhh-editorial-col">
             <div ref={titleSlotRef} className="vhh-title-slot">
               <div ref={titleMoverRef} className="vhh-title-mover">
@@ -1446,67 +1378,21 @@ const ThemeSection = () => {
                 <p className="vhh-story-paragraph">{themeData.paragraph}</p>
               </div>
 
-              {/* Stepped Pixel-Style Launch Card with Tactile Press-Down */}
               <button
                 ref={playBtnRef}
                 type="button"
                 className="vhh-game-callout"
                 onClick={enterPlayMode}
               >
-                <span className="vhh-callout-top">
-                  <span className={`vhh-callout-dot ${gameWon ? 'is-green' : ''}`} aria-hidden="true" />
-                  <span className="vhh-callout-eyebrow">
-                    {themeData.gameEyebrow || 'INTERACTIVE EDITION'}
-                  </span>
+                <span className="vhh-callout-title">
+                  {hasPlayedOnce
+                    ? themeData.resumeCtaTitle || 'RESUME GAME'
+                    : themeData.gameCtaTitle || 'PLAY OUR GAME'}
                 </span>
-
-                <span className="vhh-callout-main">
-                  <span className="vhh-callout-title">
-                    {hasPlayedOnce
-                      ? themeData.resumeCtaTitle || 'RESUME GAME'
-                      : themeData.gameCtaTitle || 'PLAY OUR GAME'}
-                  </span>
-                  <span className="vhh-callout-arrow" aria-hidden="true">
-                    →
-                  </span>
-                </span>
-
-                <span className="vhh-callout-sub">
-                  {gameWon
-                    ? themeData.winMessage
-                    : themeData.gameCtaSubtitle || 'Restore the town before the air runs out'}
+                <span className="vhh-callout-arrow" aria-hidden="true">
+                  →
                 </span>
               </button>
-
-              <div className="vhh-meta-footer">
-                <div className="vhh-footer-actions">
-                  <Link
-                    to={themeData.registerLink || '/register'}
-                    className={`vhh-register-btn ${gameWon ? 'is-complete-cta' : ''}`}
-                  >
-                    <span>{themeData.registerLabel || 'REGISTER'}</span>
-                    <span aria-hidden="true">→</span>
-                  </Link>
-
-                  {isTouchDevice && !isPlaying && (
-                    <button
-                      type="button"
-                      className={`vhh-gyro-btn ${gyroEnabled ? 'is-on' : ''}`}
-                      onClick={toggleGyro}
-                    >
-                      {gyroEnabled ? 'GYRO ON' : 'TILT GYRO'}
-                    </button>
-                  )}
-                </div>
-
-                <p className="vhh-dates-line">
-                  {gameWon ? themeData.winMessage : themeData.dates}
-                </p>
-
-                <p className="vhh-controls-help">
-                  {isTouchDevice ? themeData.mobileControlsHint : themeData.controlsHint}
-                </p>
-              </div>
             </div>
           </div>
 
@@ -1558,7 +1444,6 @@ const ThemeSection = () => {
 
             {/* 2.5D Tilting Custom Vidyut 2027 Game Boy Assembly */}
             <div ref={deviceTiltRef} className="vhh-handheld-tilt-rig">
-              {/* Soft Pulsing Neon Edge Glow Behind Console (Opacity-Only Keyframe) */}
               <div
                 className="vhh-device-pulse-glow glow-arcade"
                 style={{ opacity: (1 - hud.cleanRatio * 0.85).toFixed(3) }}
@@ -1626,7 +1511,7 @@ const ThemeSection = () => {
                   >
                     <span className="vhh-screen-play-badge">
                       <span aria-hidden="true">▶</span>
-                      <span>{hasPlayedOnce ? 'RESUME' : 'PLAY OUR GAME'}</span>
+                      <span>{hasPlayedOnce ? 'RESUME' : 'PLAY'}</span>
                     </span>
                   </button>
                 )}
@@ -1710,7 +1595,7 @@ const ThemeSection = () => {
 
                   {mobileMode === 'choose' ? (
                     <>
-                      <h3 className="vhh-picker-title">CHOOSE HOW TO PLAY</h3>
+                      <h3 className="vhh-picker-title">CHOOSE MODE</h3>
 
                       <button
                         type="button"
@@ -1719,8 +1604,8 @@ const ThemeSection = () => {
                       >
                         <span className="vhh-opt-icon" aria-hidden="true">▭</span>
                         <span className="vhh-opt-copy">
-                          <strong>SWITCH TO LANDSCAPE</strong>
-                          <small>Full Vidyut Game Boy console · full map view</small>
+                          <strong>LANDSCAPE</strong>
+                          <small>Full console &amp; map</small>
                         </span>
                       </button>
 
@@ -1731,26 +1616,23 @@ const ThemeSection = () => {
                       >
                         <span className="vhh-opt-icon" aria-hidden="true">▯</span>
                         <span className="vhh-opt-copy">
-                          <strong>STAY IN PORTRAIT (ZOOM)</strong>
-                          <small>Close follow-camera · large joystick &amp; button below</small>
+                          <strong>PORTRAIT ZOOM</strong>
+                          <small>Follow-cam &amp; thumb controls</small>
                         </span>
                       </button>
                     </>
                   ) : (
                     <div className="vhh-rotate-wait-box">
                       <div className="vhh-rotate-phone-icon" aria-hidden="true">📱</div>
-                      <h3 className="vhh-picker-title">ROTATE YOUR PHONE</h3>
-                      <p className="vhh-rotate-desc">
-                        Turn your phone sideways to play on the full-screen Vidyut Game Boy.
-                      </p>
+                      <h3 className="vhh-picker-title">ROTATE PHONE</h3>
                       <button
                         type="button"
                         className="vhh-picker-option"
                         onClick={choosePortraitZoomMode}
                       >
                         <span className="vhh-opt-copy">
-                          <strong>USE PORTRAIT ZOOM INSTEAD</strong>
-                          <small>Play right now without rotating</small>
+                          <strong>USE PORTRAIT ZOOM</strong>
+                          <small>Play upright instead</small>
                         </span>
                       </button>
                     </div>
@@ -1761,13 +1643,11 @@ const ThemeSection = () => {
           </div>
         </div>
 
-        {/* Bottom Scroll Guide (Lifted Above the Pixel Runner Track) */}
+        {/* Minimal Scroll Progress Bar */}
         <div ref={scrollDockRef} className="vhh-scroll-dock" aria-hidden="true">
           <div className="vhh-scroll-head">
             <span className="vhh-scroll-arrow">↓</span>
-            <span ref={scrollPromptRef} className="vhh-scroll-prompt">
-              SCROLL TO IGNITE
-            </span>
+            <span className="vhh-scroll-prompt">SCROLL</span>
             <span ref={scrollPctRef} className="vhh-scroll-pct">
               0%
             </span>

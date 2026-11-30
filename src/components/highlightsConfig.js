@@ -62,15 +62,15 @@ export const highlightsConfig = {
   youtube: [
     {
       id: "yt-1",
-      url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      url: "https://www.youtube.com/watch?v=DXsNq5-ws28&pp=ygUNdmlkeXV0IGFtcml0YQ%3D%3D",
     },
     {
       id: "yt-2",
-      url: "https://youtu.be/aqz-KE-bpKQ",
+      url: "https://youtu.be/jSCP3H_q2_s?si=mBriXOctCorHqxIX",
     },
     {
       id: "yt-3",
-      url: "https://www.youtube.com/watch?v=LXb3EKWsInQ",
+      url: "https://www.youtube.com/watch?v=1joKjzJABDk&pp=ygUNdmlkeXV0IGFtcml0YQ%3D%3D",
     },
   ],
 };

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import './RitualLoader.css';
-import vidyutLogoRaw from './logo.svg?raw';
+import vidyutLogoUrl from './logo.svg';
 
 const AWAKENING_PHRASES = [
   'AWAKENING THE FLAME',
@@ -100,6 +100,13 @@ const RitualLoader = ({
       className={`ophanim-loader-overlay ${isUnlocked ? 'loader-ready' : ''} ${
         isExiting ? 'loader-exiting' : ''
       }`}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100vw',
+        height: '100vh',
+        zIndex: 99999,
+      }}
       onClick={handleEnterClick}
       role="button"
       tabIndex={0}
@@ -108,10 +115,8 @@ const RitualLoader = ({
         if (e.key === 'Enter' || e.key === ' ') handleEnterClick();
       }}
     >
-      {/* Subtle Ambient Light Core */}
       <div className="ophanim-ambient-core" />
 
-      {/* 3D Tilted Intersecting White Circular Strips ("Eye of an Angel" / Ophanim Gimbal) */}
       <div className="ophanim-gimbal-stage" aria-hidden="true">
         <div className="ophanim-ring-plane plane-1">
           <svg className="ophanim-strip-svg" viewBox="0 0 400 400">
@@ -135,38 +140,19 @@ const RitualLoader = ({
           </svg>
         </div>
 
-        {/* Instantaneous Inlined SVG Logo (0ms network delay) */}
+        {/* GPU-cached <img> instead of 1.2MB inline SVG DOM nodes */}
         <div className="ophanim-eye-pupil">
           <div className="eye-halo-pulse" />
-          {vidyutLogoRaw ? (
-            <div
-              className="ophanim-center-logo ophanim-inline-svg"
-              dangerouslySetInnerHTML={{ __html: vidyutLogoRaw }}
-            />
-          ) : (
-            <svg className="ophanim-fallback-crest" viewBox="0 0 160 160" fill="none">
-              <path
-                d="M14 80 Q80 22 146 80 Q80 138 14 80 Z"
-                stroke="rgba(255, 255, 255, 0.72)"
-                strokeWidth="1.5"
-              />
-              <circle
-                cx="80"
-                cy="80"
-                r="28"
-                stroke="rgba(255, 255, 255, 0.85)"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M80 42 L90 74 L118 80 L90 86 L80 118 L70 86 L42 80 L70 74 Z"
-                fill="#ffffff"
-              />
-            </svg>
-          )}
+          <img
+            src={vidyutLogoUrl}
+            alt=""
+            className="ophanim-center-logo"
+            loading="eager"
+            decoding="async"
+          />
         </div>
       </div>
 
-      {/* Bottom Typography: "AWAKENING..." -> "CLICK TO ENTER" */}
       <div className="ophanim-status-block">
         {!isUnlocked ? (
           <>
