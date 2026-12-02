@@ -1,6 +1,6 @@
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { getEventsByType } from '../../data/eventsData';
+import React, { useDeferredValue, useMemo, useState } from 'react';
+import { NavLink, useSearchParams } from 'react-router-dom';
+import { EVENTS_DATA, getEventsByType } from '../../data/eventsData';
 import CommandSearchBar from './CommandSearchBar';
 import WinEventCard from './WinEventCard';
 import WinEventModal from './WinEventModal';
@@ -9,9 +9,17 @@ import './WinDesktopCatalog.css';
 export default function WinDesktopCatalogPage({ mode = 'competitions' }) {
   const isWorkshop = mode === 'workshops';
   const eventType = isWorkshop ? 'workshop' : 'competition';
-  const navigate = useNavigate();
 
   const allItems = useMemo(() => getEventsByType(eventType), [eventType]);
+
+  const totalCompetitions = useMemo(
+    () => EVENTS_DATA.filter((e) => e.type === 'competition').length,
+    []
+  );
+  const totalWorkshops = useMemo(
+    () => EVENTS_DATA.filter((e) => e.type === 'workshop').length,
+    []
+  );
 
   const categories = useMemo(() => {
     const counts = allItems.reduce((acc, item) => {
@@ -29,20 +37,6 @@ export default function WinDesktopCatalogPage({ mode = 'competitions' }) {
   const activeCat = searchParams.get('cat') || 'ALL';
   const activeDay = searchParams.get('day') || 'ALL';
   const [selectedEvent, setSelectedEvent] = useState(null);
-  const [startOpen, setStartOpen] = useState(false);
-  const [clock, setClock] = useState('09:00 AM');
-
-  useEffect(() => {
-    const updateClock = () => {
-      const now = new Date();
-      setClock(
-        now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      );
-    };
-    updateClock();
-    const timer = setInterval(updateClock, 30000);
-    return () => clearInterval(timer);
-  }, []);
 
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
 
@@ -67,6 +61,9 @@ export default function WinDesktopCatalogPage({ mode = 'competitions' }) {
     });
   }, [allItems, activeCat, activeDay, deferredQuery]);
 
+  const hasActiveFilters =
+    Boolean(query.trim()) || activeCat !== 'ALL' || activeDay !== 'ALL';
+
   const resetAll = () => {
     setQuery('');
     setSearchParams({}, { replace: true });
@@ -77,59 +74,61 @@ export default function WinDesktopCatalogPage({ mode = 'competitions' }) {
       className={`win-desktop ${
         isWorkshop ? 'win-desktop--workshops' : 'win-desktop--competitions'
       }`}
-      onClick={() => {
-        if (startOpen) setStartOpen(false);
-      }}
     >
-      {/* Subtle Dithered Desktop Wallpaper Texture */}
+      {/* Subtle Halftone Wallpaper Texture */}
       <div className="win-desktop__dither" aria-hidden="true" />
 
-      <div className="win-desktop__workspace">
-        {/* Left Desktop Shortcut Icons */}
-        <aside className="win-shortcuts" aria-label="Desktop shortcuts">
-          <button
-            type="button"
-            className={`win-shortcut ${!isWorkshop ? 'win-shortcut--active' : ''}`}
-            onClick={() => navigate('/competitions')}
+      <div className="win-desktop__container">
+        {/* Single Centered Windows Explorer Window */}
+        <section
+          className="win-explorer-window"
+          aria-label="Vidyut 27 Event Explorer"
+        >
+          {/* Classic Windows Title Bar */}
+          <div className="win-titlebar">
+            <div className="win-titlebar__left">
+              <span className="win-titlebar__badge" aria-hidden="true">
+                V27
+              </span>
+              <span className="win-titlebar__text">
+                Vidyut &apos;27 Event Explorer — 22–24 Jan 2027
+              </span>
+            </div>
+
+            <div className="win-titlebar__controls" aria-hidden="true">
+              <span className="win-ctrl-box">_</span>
+              <span className="win-ctrl-box">□</span>
+              <span className="win-ctrl-box">×</span>
+            </div>
+          </div>
+
+          {/* Clear One-Click Directory Tabs */}
+          <nav
+            className="win-folder-tabs"
+            aria-label="Switch between Competitions and Workshops"
           >
-            <span className="win-shortcut__icon" aria-hidden="true">
-              [⚔]
-            </span>
-            <span className="win-shortcut__label">Competitions.dir</span>
-          </button>
+            <NavLink
+              to="/competitions"
+              className={({ isActive }) =>
+                `win-folder-tab ${isActive ? 'win-folder-tab--active' : ''}`
+              }
+            >
+              <span>Competitions</span>
+              <span className="win-folder-tab__count">{totalCompetitions}</span>
+            </NavLink>
 
-          <button
-            type="button"
-            className={`win-shortcut ${isWorkshop ? 'win-shortcut--active' : ''}`}
-            onClick={() => navigate('/workshops')}
-          >
-            <span className="win-shortcut__icon" aria-hidden="true">
-              [⚙]
-            </span>
-            <span className="win-shortcut__label">Workshops.dir</span>
-          </button>
+            <NavLink
+              to="/workshops"
+              className={({ isActive }) =>
+                `win-folder-tab ${isActive ? 'win-folder-tab--active' : ''}`
+              }
+            >
+              <span>Workshops</span>
+              <span className="win-folder-tab__count">{totalWorkshops}</span>
+            </NavLink>
+          </nav>
 
-          <button
-            type="button"
-            className="win-shortcut"
-            onClick={resetAll}
-          >
-            <span className="win-shortcut__icon" aria-hidden="true">
-              [↻]
-            </span>
-            <span className="win-shortcut__label">Reset_View.bat</span>
-          </button>
-
-          <Link to="/register" className="win-shortcut">
-            <span className="win-shortcut__icon" aria-hidden="true">
-              [★]
-            </span>
-            <span className="win-shortcut__label">Register.exe</span>
-          </Link>
-        </aside>
-
-        {/* Main Content Column: CMD Bar + 3-to-4 Column Grid */}
-        <div className="win-desktop__main">
+          {/* Command-Line Search + Easy Filters */}
           <CommandSearchBar
             mode={mode}
             query={query}
@@ -144,122 +143,40 @@ export default function WinDesktopCatalogPage({ mode = 'competitions' }) {
             categories={categories}
             totalCount={allItems.length}
             filteredCount={filteredEvents.length}
+            hasActiveFilters={hasActiveFilters}
             onReset={resetAll}
           />
 
-          {filteredEvents.length > 0 ? (
-            <section className="win-grid" aria-label="Event windows">
-              {filteredEvents.map((event, idx) => (
-                <WinEventCard
-                  key={event.id}
-                  event={event}
-                  index={idx}
-                  onSelect={setSelectedEvent}
-                />
-              ))}
-            </section>
-          ) : (
-            <div className="win-window win-empty">
-              <div className="win-titlebar">
-                <span className="win-titlebar__text">FIND.EXE — Alert</span>
+          {/* 3-to-4 Column Event Card Grid */}
+          <div className="win-explorer-content">
+            {filteredEvents.length > 0 ? (
+              <div className="win-grid">
+                {filteredEvents.map((event, idx) => (
+                  <WinEventCard
+                    key={event.id}
+                    event={event}
+                    index={idx}
+                    onSelect={setSelectedEvent}
+                  />
+                ))}
               </div>
-              <div className="win-empty__body">
-                <p>
-                  &gt; ERROR 404: No matching programs found in C:\VIDYUT27\
-                  {isWorkshop ? 'WORKSHOPS' : 'COMPETITIONS'}.
-                </p>
+            ) : (
+              <div className="win-empty">
+                <p>No {mode} matched your current search or filters.</p>
                 <button
                   type="button"
                   className="win-btn win-btn--primary"
                   onClick={resetAll}
                 >
-                  RUN RESET_VIEW.BAT
+                  Show All {isWorkshop ? 'Workshops' : 'Competitions'}
                 </button>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </section>
       </div>
 
-      {/* Bottom Windows Taskbar */}
-      <footer
-        className="win-taskbar"
-        onClick={(e) => e.stopPropagation()}
-        aria-label="Desktop taskbar"
-      >
-        <div className="win-taskbar__left">
-          <button
-            type="button"
-            className={`win-start-btn ${startOpen ? 'win-start-btn--active' : ''}`}
-            onClick={() => setStartOpen((prev) => !prev)}
-            aria-expanded={startOpen}
-          >
-            <span aria-hidden="true">⊞</span>
-            <span>Start</span>
-          </button>
-
-          <div className="win-taskbar__divider" />
-
-          <div className="win-task-tab win-task-tab--active">
-            C:\VIDYUT27\{isWorkshop ? 'WORKSHOPS' : 'COMPETITIONS'}
-          </div>
-
-          {selectedEvent && (
-            <div className="win-task-tab win-task-tab--active">
-              {selectedEvent.title} — Properties
-            </div>
-          )}
-        </div>
-
-        <div className="win-taskbar__tray">
-          <span>VIDYUT &apos;27</span>
-          <span>{clock}</span>
-        </div>
-
-        {/* Classic Windows Start Menu Popup */}
-        {startOpen && (
-          <div className="win-start-menu" role="menu">
-            <div className="win-start-menu__banner">
-              <span>VIDYUT OS &apos;27</span>
-            </div>
-            <ul className="win-start-menu__list">
-              <li>
-                <Link to="/" onClick={() => setStartOpen(false)}>
-                  Home_Desktop.exe
-                </Link>
-              </li>
-              <li>
-                <Link to="/workshops" onClick={() => setStartOpen(false)}>
-                  Workshops_Folder.dir
-                </Link>
-              </li>
-              <li>
-                <Link to="/competitions" onClick={() => setStartOpen(false)}>
-                  Competitions_Folder.dir
-                </Link>
-              </li>
-              <li>
-                <Link to="/#revel" onClick={() => setStartOpen(false)}>
-                  Revel_CRT_Player.exe
-                </Link>
-              </li>
-              <li>
-                <Link to="/#autoexpo" onClick={() => setStartOpen(false)}>
-                  AutoExpo_Gallery.exe
-                </Link>
-              </li>
-              <li className="win-start-menu__sep" />
-              <li>
-                <Link to="/register" onClick={() => setStartOpen(false)}>
-                  Register_Now.bat
-                </Link>
-              </li>
-            </ul>
-          </div>
-        )}
-      </footer>
-
-      {/* Single Shared Properties Modal */}
+      {/* Single Shared Event Detail Modal */}
       <WinEventModal
         event={selectedEvent}
         onClose={() => setSelectedEvent(null)}

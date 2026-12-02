@@ -1,6 +1,11 @@
 import React, { useRef } from 'react';
 
-const DAYS = ['ALL', 'DAY 1', 'DAY 2', 'DAY 3'];
+const DAYS = [
+  { value: 'ALL', label: 'All Days' },
+  { value: 'DAY 1', label: 'Day 1 · 22 Jan' },
+  { value: 'DAY 2', label: 'Day 2 · 23 Jan' },
+  { value: 'DAY 3', label: 'Day 3 · 24 Jan' },
+];
 
 export default function CommandSearchBar({
   mode,
@@ -11,12 +16,20 @@ export default function CommandSearchBar({
   activeCat,
   onCatChange,
   categories,
-  totalCount,
+  onlySaved,
+  onToggleSaved,
+  savedCount,
+  sortBy,
+  onSortChange,
+  viewMode,
+  onViewModeChange,
   filteredCount,
+  totalCount,
+  hasActiveFilters,
   onReset,
 }) {
   const inputRef = useRef(null);
-  const dirName = mode === 'workshops' ? 'WORKSHOPS' : 'COMPETITIONS';
+  const dirLabel = mode === 'workshops' ? 'WORKSHOPS' : 'COMPETITIONS';
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') {
@@ -24,18 +37,6 @@ export default function CommandSearchBar({
       if (cmd === 'cls' || cmd === 'clear' || cmd === 'reset') {
         e.preventDefault();
         onReset();
-      } else if (cmd === 'day 1' || cmd === '--day=1') {
-        e.preventDefault();
-        onDayChange('DAY 1');
-        onQueryChange('');
-      } else if (cmd === 'day 2' || cmd === '--day=2') {
-        e.preventDefault();
-        onDayChange('DAY 2');
-        onQueryChange('');
-      } else if (cmd === 'day 3' || cmd === '--day=3') {
-        e.preventDefault();
-        onDayChange('DAY 3');
-        onQueryChange('');
       }
     } else if (e.key === 'Escape') {
       onQueryChange('');
@@ -43,114 +44,172 @@ export default function CommandSearchBar({
   };
 
   return (
-    <section className="win-window win-cmd" aria-label="Command line event search">
-      {/* Classic Windows Title Bar */}
-      <div className="win-titlebar">
-        <div className="win-titlebar__left">
-          <span className="win-titlebar__icon" aria-hidden="true">
-            C:\
-          </span>
-          <span className="win-titlebar__text">
-            Command Prompt — C:\VIDYUT27\{dirName}\FIND.EXE
-          </span>
-        </div>
-        <div className="win-titlebar__controls" aria-hidden="true">
-          <span className="win-ctrl-btn">_</span>
-          <span className="win-ctrl-btn">□</span>
-          <span className="win-ctrl-btn">×</span>
-        </div>
-      </div>
-
-      {/* Terminal Body */}
-      <div
-        className="win-cmd__body"
-        onClick={() => inputRef.current?.focus()}
-      >
-        <div className="win-cmd__boot">
-          <span>Microsoft(R) VidyutOS [Version 27.01.2027]</span>
-          <span>
-            Status: {filteredCount} of {totalCount} executables matched. Type to
-            search or type &quot;cls&quot; + Enter to reset.
-          </span>
-        </div>
-
-        {/* Interactive Command Line Input */}
-        <div className="win-cmd__prompt-row">
-          <label htmlFor="vidyut-cli-input" className="win-cmd__path">
-            C:\VIDYUT27\{dirName}&gt;
+    <div className="v-toolbar">
+      {/* Terminal Command Search + View/Sort Controls */}
+      <div className="v-toolbar__top">
+        <div
+          className="v-cli"
+          onClick={() => inputRef.current?.focus()}
+        >
+          <label htmlFor="vidyut-cli-search" className="v-cli__prompt">
+            C:\VIDYUT27\{dirLabel}&gt;
           </label>
-          <span className="win-cmd__verb">find</span>
           <input
-            id="vidyut-cli-input"
+            id="vidyut-cli-search"
             ref={inputRef}
-            type="text"
+            type="search"
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="type event name, domain, or venue..."
-            className="win-cmd__input"
+            placeholder={`Search ${mode} by title, domain, or venue...`}
+            className="v-cli__input"
             autoComplete="off"
             spellCheck="false"
           />
           {query && (
             <button
               type="button"
-              className="win-btn win-btn--sm"
+              className="v-cli__clear"
+              aria-label="Clear search"
               onClick={(e) => {
                 e.stopPropagation();
                 onQueryChange('');
               }}
             >
-              CLR
+              &times;
             </button>
           )}
         </div>
 
-        {/* Quick CLI Flag Switches (Day + Domain) */}
-        <div className="win-cmd__flags">
-          <div className="win-cmd__flag-group" role="group" aria-label="Filter by day">
-            <span className="win-cmd__flag-label">--day:</span>
-            {DAYS.map((day) => (
-              <button
-                key={day}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDayChange(day);
-                }}
-                className={`win-flag-btn ${
-                  activeDay === day ? 'win-flag-btn--active' : ''
-                }`}
-              >
-                {day}
-              </button>
-            ))}
-          </div>
+        <div className="v-toolbar__actions">
+          <label className="v-select-wrap">
+            <span className="sr-only">Sort events</span>
+            <select
+              value={sortBy}
+              onChange={(e) => onSortChange(e.target.value)}
+              className="v-select"
+              aria-label="Sort events"
+            >
+              <option value="featured">Sort: Featured</option>
+              <option value="time">Sort: Schedule Time</option>
+              {mode === 'competitions' && (
+                <option value="prize">Sort: Prize Pool</option>
+              )}
+              <option value="team">Sort: Team Size</option>
+            </select>
+          </label>
 
           <div
-            className="win-cmd__flag-group"
+            className="v-view-toggle"
             role="group"
-            aria-label="Filter by domain"
+            aria-label="Layout view mode"
           >
-            <span className="win-cmd__flag-label">--domain:</span>
-            {categories.map(({ label, count }) => (
-              <button
-                key={label}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCatChange(label);
-                }}
-                className={`win-flag-btn ${
-                  activeCat === label ? 'win-flag-btn--active' : ''
-                }`}
-              >
-                {label} [{count}]
-              </button>
-            ))}
+            <button
+              type="button"
+              aria-pressed={viewMode === 'grid'}
+              className={`v-view-btn ${viewMode === 'grid' ? 'is-active' : ''}`}
+              onClick={() => onViewModeChange('grid')}
+            >
+              Grid
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'schedule'}
+              className={`v-view-btn ${
+                viewMode === 'schedule' ? 'is-active' : ''
+              }`}
+              onClick={() => onViewModeChange('schedule')}
+            >
+              By Day
+            </button>
           </div>
         </div>
       </div>
-    </section>
+
+      {/* Aligned 2-Column Filter Matrix */}
+      <div className="v-filter-grid">
+        <span className="v-filter-label" id="filter-day-label">
+          Day
+        </span>
+        <div
+          className="v-filter-row v-filter-row--sticky"
+          role="group"
+          aria-labelledby="filter-day-label"
+        >
+          {DAYS.map((day) => {
+            const active = activeDay === day.value;
+            return (
+              <button
+                key={day.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onDayChange(day.value)}
+                className={`v-chip ${active ? 'is-active' : ''}`}
+              >
+                {day.label}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            aria-pressed={onlySaved}
+            onClick={onToggleSaved}
+            className={`v-chip v-chip--saved ${onlySaved ? 'is-active' : ''}`}
+          >
+            <span>★ My List</span>
+            <span className="v-chip__count">{savedCount}</span>
+          </button>
+        </div>
+
+        <span className="v-filter-label" id="filter-cat-label">
+          Category
+        </span>
+        <div
+          className="v-filter-row"
+          role="group"
+          aria-labelledby="filter-cat-label"
+        >
+          {categories.map(({ label, count }) => {
+            const active = activeCat === label;
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onCatChange(label)}
+                className={`v-chip ${active ? 'is-active' : ''}`}
+              >
+                <span>{label === 'ALL' ? 'All' : label}</span>
+                <span className="v-chip__count">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Live Terminal Result Strip */}
+      <div className="v-status-bar">
+        <p className="v-status-bar__output" aria-live="polite">
+          <span className="v-status-bar__caret">&gt;</span>{' '}
+          <strong>
+            {filteredCount} {filteredCount === 1 ? 'result' : 'results'} found
+          </strong>{' '}
+          <span className="v-status-bar__total">
+            (of {totalCount} {mode})
+          </span>
+        </p>
+
+        {hasActiveFilters && (
+          <button
+            type="button"
+            className="v-clear-link"
+            onClick={onReset}
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

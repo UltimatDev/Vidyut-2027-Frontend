@@ -1,237 +1,129 @@
 // ArcShowcaseSection.jsx
-import React, { useState, useRef, useEffect, Suspense } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Float } from "@react-three/drei";
-import * as THREE from "three";
+import React, { useState, useRef, useEffect } from "react";
 import "./ArcShowcaseSection.css";
 
 /* =========================================================
-   1. R3F WIREFRAME DRONE (DESKTOP ONLY FOR MOBILE SPEED)
+   1. LARGE BAYER PIXEL DITHER TRANSITION CURTAIN (IN & OUT)
    ========================================================= */
-const WireframeDroneMesh = ({ pointerRef, isTrackingRef, onModeChange }) => {
-  const droneGroupRef = useRef(null);
-  const headEyeRef = useRef(null);
-  const scannerRingRef = useRef(null);
-  const rotorRefs = useRef([]);
-  const lastModeRef = useRef(false);
+// 8x4 Bayer ordered dither matrix (0..15) tiled across 16x8 = 128 large pixel blocks
+const BAYER_8X4 = [
+  0, 8, 2, 10, 1, 9, 3, 11,
+  12, 4, 14, 6, 13, 5, 15, 7,
+  3, 11, 1, 9, 2, 10, 0, 8,
+  15, 7, 13, 5, 14, 6, 12, 4,
+];
 
-  useFrame((state, delta) => {
-    const t = state.clock.getElapsedTime();
-    const now = performance.now();
+const DITHER_TILES = Array.from({ length: 128 }, (_, i) => {
+  const row = Math.floor(i / 16);
+  const col = i % 16;
+  const threshold = BAYER_8X4[(row % 4) * 8 + (col % 8)];
+  return { id: i, threshold };
+});
 
-    const isTracking = now - pointerRef.current.lastMove < 1400;
-    if (isTracking !== lastModeRef.current) {
-      lastModeRef.current = isTracking;
-      isTrackingRef.current = isTracking;
-      if (onModeChange) onModeChange(isTracking);
-    }
-
-    rotorRefs.current.forEach((rotor, i) => {
-      if (rotor) {
-        rotor.rotation.y += delta * (i % 2 === 0 ? 22 : -22);
-      }
-    });
-
-    if (scannerRingRef.current) {
-      scannerRingRef.current.rotation.z = t * (isTracking ? 2.2 : 0.7);
-    }
-
-    if (droneGroupRef.current) {
-      let targetPosX = 0;
-      let targetPosY = 0;
-      let targetRotX = 0.22;
-      let targetRotY = 0;
-      let targetRotZ = 0;
-
-      if (isTracking) {
-        const { x, y } = pointerRef.current;
-        targetPosX = x * 0.24;
-        targetPosY = y * 0.16;
-        targetRotY = x * 0.72;
-        targetRotX = 0.2 - y * 0.42;
-        targetRotZ = -x * 0.24;
-      } else {
-        targetPosX = Math.sin(t * 1.1) * 0.28;
-        targetPosY = Math.sin(t * 2.2) * 0.1;
-        targetRotY = Math.sin(t * 1.1) * 0.48;
-        targetRotX = 0.24 + Math.cos(t * 1.6) * 0.12;
-        targetRotZ = -Math.cos(t * 1.1) * 0.18;
-      }
-
-      const lerpFactor = isTracking ? 0.1 : 0.045;
-
-      droneGroupRef.current.position.x = THREE.MathUtils.lerp(
-        droneGroupRef.current.position.x,
-        targetPosX,
-        lerpFactor
-      );
-      droneGroupRef.current.position.y = THREE.MathUtils.lerp(
-        droneGroupRef.current.position.y,
-        targetPosY,
-        lerpFactor
-      );
-      droneGroupRef.current.rotation.y = THREE.MathUtils.lerp(
-        droneGroupRef.current.rotation.y,
-        targetRotY,
-        lerpFactor
-      );
-      droneGroupRef.current.rotation.x = THREE.MathUtils.lerp(
-        droneGroupRef.current.rotation.x,
-        targetRotX,
-        lerpFactor
-      );
-      droneGroupRef.current.rotation.z = THREE.MathUtils.lerp(
-        droneGroupRef.current.rotation.z,
-        targetRotZ,
-        lerpFactor
-      );
-    }
-
-    if (headEyeRef.current) {
-      const eyeTargetX = isTracking
-        ? pointerRef.current.x * 0.15
-        : Math.sin(t * 2.0) * 0.11;
-      const eyeTargetY = isTracking
-        ? pointerRef.current.y * 0.11
-        : Math.cos(t * 1.5) * 0.05;
-
-      headEyeRef.current.position.x = THREE.MathUtils.lerp(
-        headEyeRef.current.position.x,
-        eyeTargetX,
-        0.14
-      );
-      headEyeRef.current.position.y = THREE.MathUtils.lerp(
-        headEyeRef.current.position.y,
-        eyeTargetY,
-        0.14
-      );
-    }
-  });
-
-  const rotorPositions = [
-    [-0.95, 0.24, -0.75],
-    [0.95, 0.24, -0.75],
-    [-0.95, 0.24, 0.75],
-    [0.95, 0.24, 0.75],
-  ];
-
-  return (
-    <Float speed={2.5} rotationIntensity={0.2} floatIntensity={0.45}>
-      <group ref={droneGroupRef} scale={0.76}>
-        <mesh>
-          <octahedronGeometry args={[0.62, 1]} />
-          <meshBasicMaterial color="#FB2576" wireframe />
-        </mesh>
-
-        <mesh>
-          <boxGeometry args={[0.56, 0.3, 0.7]} />
-          <meshBasicMaterial color="#3F0071" wireframe />
-        </mesh>
-
-        <group position={[0, -0.04, 0.52]}>
-          <mesh ref={scannerRingRef}>
-            <torusGeometry args={[0.23, 0.026, 10, 20]} />
-            <meshBasicMaterial color="#FFFFFF" wireframe />
-          </mesh>
-          <mesh ref={headEyeRef} position={[0, 0, 0.05]}>
-            <sphereGeometry args={[0.1, 10, 10]} />
-            <meshBasicMaterial color="#FB2576" wireframe />
-          </mesh>
-        </group>
-
-        <mesh rotation={[0, Math.PI / 4, 0]} position={[0, 0.1, 0]}>
-          <boxGeometry args={[2.15, 0.045, 0.06]} />
-          <meshBasicMaterial color="#9D4EDD" wireframe />
-        </mesh>
-        <mesh rotation={[0, -Math.PI / 4, 0]} position={[0, 0.1, 0]}>
-          <boxGeometry args={[2.15, 0.045, 0.06]} />
-          <meshBasicMaterial color="#9D4EDD" wireframe />
-        </mesh>
-
-        {rotorPositions.map((pos, idx) => (
-          <group key={idx} position={pos}>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.38, 0.02, 8, 20]} />
-              <meshBasicMaterial color="#FB2576" wireframe />
-            </mesh>
-            <mesh
-              ref={(el) => (rotorRefs.current[idx] = el)}
-              position={[0, 0.03, 0]}
-            >
-              <boxGeometry args={[0.66, 0.015, 0.07]} />
-              <meshBasicMaterial color="#FFFFFF" wireframe />
-            </mesh>
-          </group>
-        ))}
-      </group>
-    </Float>
-  );
-};
-
-const CenterDroneStage = ({ pointerRef, isInViewport }) => {
-  const [isTracking, setIsTracking] = useState(false);
-  const isTrackingRef = useRef(false);
-
-  return (
-    <div className="center-drone-stage" aria-hidden="true">
-      <div className="drone-canvas-box">
-        <Canvas
-          frameloop={isInViewport ? "always" : "never"}
-          camera={{ position: [0, 0.55, 4.7], fov: 45 }}
-          dpr={[1, 1.5]}
-          gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
-        >
-          <Suspense fallback={null}>
-            <WireframeDroneMesh
-              pointerRef={pointerRef}
-              isTrackingRef={isTrackingRef}
-              onModeChange={setIsTracking}
-            />
-          </Suspense>
-        </Canvas>
-      </div>
-      <span className={`drone-telemetry-tag ${isTracking ? "is-locked" : ""}`}>
-        {isTracking ? "SYS.LOCK // TRACKING" : "SYS.PATROL // AUTO"}
-      </span>
-    </div>
-  );
-};
+const PixelDitherCurtain = ({ isRevealed }) => (
+  <div
+    className={`pixel-dither-curtain ${isRevealed ? "is-cleared" : "is-covered"}`}
+    aria-hidden="true"
+  >
+    {DITHER_TILES.map(({ id, threshold }) => (
+      <span
+        key={id}
+        className={`dither-block shade-${threshold % 3}`}
+        style={{
+          "--dither-in-delay": `${threshold * 38}ms`,
+          "--dither-out-delay": `${(15 - threshold) * 28}ms`,
+        }}
+      />
+    ))}
+  </div>
+);
 
 /* =========================================================
-   2. STREET-SIGN BANNER
+   2. CLEAN 16-BIT BAYER DITHER SKY & SUBTLE PIXEL CLOUDS
    ========================================================= */
-const StreetSignBanner = ({ label, isFlipped = false, isActive = false }) => {
-  return (
-    <div
-      className={`street-sign-header ${isFlipped ? "is-flipped" : ""} ${
-        isActive ? "is-active" : ""
-      }`}
-    >
-      <span className="sign-slash slash-1" />
-      <span className="sign-slash slash-2" />
-      <div className="sign-plate">
-        <span className="sign-text">{label}</span>
-      </div>
-    </div>
-  );
-};
+const PixelCloud = ({ className }) => (
+  <svg
+    className={`pixel-cloud ${className}`}
+    viewBox="0 0 24 10"
+    shapeRendering="crispEdges"
+    aria-hidden="true"
+  >
+    <path d="M2 8h20v2H2zM0 6h24v2H0z" fill="#3F0071" />
+    <path d="M4 4h14v2H4zM2 5h20v2H2zM7 2h7v2H7z" fill="#9D4EDD" />
+    <path d="M8 1h5v1H8zM5 3h9v1H5zM3 5h16v1H3z" fill="#E0AAFF" />
+  </svg>
+);
+
+const PixelDitherBackground = () => (
+  <div className="pixel-dither-backdrop" aria-hidden="true">
+    {/* Stepped Dithered Night-to-Twilight Bands */}
+    <div className="sky-layer top-void" />
+    <div className="sky-dither-seam seam-1" />
+    <div className="sky-layer mid-indigo" />
+    <div className="sky-dither-seam seam-2" />
+    <div className="sky-layer lower-violet" />
+    <div className="sky-dither-seam seam-3" />
+    <div className="sky-layer bottom-void" />
+
+    {/* Crisp 16-bit Pixel Stars */}
+    <div className="pixel-stars-layer" />
+
+    {/* Two Subtle Drifting Pixel Clouds in Upper Sky */}
+    <PixelCloud className="cloud-left" />
+    <PixelCloud className="cloud-right" />
+  </div>
+);
 
 /* =========================================================
-   3. 3D COMET TILT CARD (WITH CLEAN FALLBACK & SCROLL-SAFE)
+   3. PIXEL-STEPPED STREET-SIGN BANNER
    ========================================================= */
-const CometTiltCard = ({ item, side, isArcHovered }) => {
+const StreetSignBanner = ({
+  label,
+  isFlipped = false,
+  isActive = false,
+  isVisible = false,
+  delay = "180ms",
+}) => (
+  <div
+    className={`pixel-sign-header ${isFlipped ? "is-flipped" : ""} ${
+      isActive ? "is-active" : ""
+    } ${isVisible ? "is-revealed" : ""}`}
+    style={{ "--enter-delay": delay }}
+  >
+    <span className="pixel-pip pip-1" />
+    <span className="pixel-pip pip-2" />
+    <div className="pixel-sign-plate">
+      <span className="pixel-sign-text">{label}</span>
+    </div>
+  </div>
+);
+
+/* =========================================================
+   4. PIXEL-DITHER 3D TILT CARD (CLEAN, NON-CLUTTERED)
+   ========================================================= */
+const CometTiltCard = ({
+  item,
+  side,
+  isArcHovered,
+  isVisible,
+  delay = "280ms",
+}) => {
   const hitboxRef = useRef(null);
   const cardRef = useRef(null);
   const sheenRef = useRef(null);
   const [isInteracting, setIsInteracting] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const [swapFlash, setSwapFlash] = useState(false);
 
   useEffect(() => {
     setImgFailed(false);
+    setSwapFlash(true);
+    const t = setTimeout(() => setSwapFlash(false), 240);
+    return () => clearTimeout(t);
   }, [item.id, item.image]);
 
-  const defaultRotateY = side === "left" ? 10 : -10;
-  const defaultRotateX = 4;
+  const defaultRotateY = side === "left" ? 9 : -9;
+  const defaultRotateX = 3;
 
   const animStateRef = useRef({
     currX: defaultRotateX,
@@ -266,7 +158,7 @@ const CometTiltCard = ({ item, side, isArcHovered }) => {
       if (sheenRef.current) {
         sheenRef.current.style.background = `radial-gradient(circle at ${s.glareX.toFixed(
           1
-        )}% ${s.glareY.toFixed(1)}%, rgba(251, 37, 118, 0.26), transparent 65%)`;
+        )}% ${s.glareY.toFixed(1)}%, rgba(251, 37, 118, 0.28), transparent 65%)`;
       }
 
       rafId = requestAnimationFrame(tick);
@@ -283,7 +175,6 @@ const CometTiltCard = ({ item, side, isArcHovered }) => {
   }, [isArcHovered, isInteracting]);
 
   const handlePointerMove = (e) => {
-    // Only tilt via hover on mouse/pen so mobile touch scrolls effortlessly
     if (e.pointerType === "touch" || !hitboxRef.current) return;
     setIsInteracting(true);
 
@@ -291,8 +182,8 @@ const CometTiltCard = ({ item, side, isArcHovered }) => {
     const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
 
-    animStateRef.current.targetY = (x - 0.5) * 24;
-    animStateRef.current.targetX = (0.5 - y) * 20;
+    animStateRef.current.targetY = (x - 0.5) * 22;
+    animStateRef.current.targetX = (0.5 - y) * 18;
     animStateRef.current.targetScale = 1.03;
     animStateRef.current.glareX = x * 100;
     animStateRef.current.glareY = y * 100;
@@ -312,7 +203,8 @@ const CometTiltCard = ({ item, side, isArcHovered }) => {
   return (
     <div
       ref={hitboxRef}
-      className="comet-perspective-wrapper"
+      className={`comet-perspective-wrapper ${isVisible ? "is-revealed" : ""}`}
+      style={{ "--enter-delay": delay }}
       onPointerMove={handlePointerMove}
       onPointerLeave={resetHitboxTilt}
     >
@@ -339,18 +231,24 @@ const CometTiltCard = ({ item, side, isArcHovered }) => {
             />
           ) : (
             <div className="comet-poster-fallback">
-              <div className="fallback-grid-pattern" />
-              <span className="fallback-code">{item.code}</span>
-              <span className="fallback-title">{item.title}</span>
-              <span className="fallback-sub">{item.subtitle}</span>
+              <div className="fallback-dither-mesh" />
+              <div className="fallback-pixel-emblem" />
+              <span className="fallback-hint">A3 POSTER SLOT</span>
             </div>
           )}
+
+          {/* Subtle Halftone Dither + Card-Swap Pixel Flash */}
+          <div
+            className={`card-pixel-dither-overlay ${
+              swapFlash ? "is-flashing" : ""
+            }`}
+          />
 
           <div className="comet-top-badge">{item.tag}</div>
 
           <div className="comet-hover-drawer">
             <span className="comet-drawer-sub">{item.subtitle}</span>
-            <span className="comet-drawer-cta">OPEN EVENT →</span>
+            <span className="comet-drawer-cta">▶ VIEW DETAILS</span>
           </div>
         </div>
 
@@ -364,9 +262,15 @@ const CometTiltCard = ({ item, side, isArcHovered }) => {
 };
 
 /* =========================================================
-   4. WHEEL / DRAG / SWIPE / KEYBOARD ARC CAROUSEL COLUMN
+   5. WHEEL / DRAG / SWIPE / KEYBOARD ARC CAROUSEL COLUMN
    ========================================================= */
-const ShowcaseColumn = ({ columnData, sideOverride, isCompactViewport }) => {
+const ShowcaseColumn = ({
+  columnData,
+  sideOverride,
+  isCompactViewport,
+  isVisible,
+  baseDelay = 180,
+}) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isColumnHovered, setIsColumnHovered] = useState(false);
 
@@ -483,7 +387,7 @@ const ShowcaseColumn = ({ columnData, sideOverride, isCompactViewport }) => {
       const translateX = offset * horizontalSpacing;
       const translateY = absOffset * absOffset * 8;
       const rotateDeg = offset * 5;
-      const opacity = absOffset === 0 ? 1 : absOffset === 1 ? 0.48 : 0;
+      const opacity = absOffset === 0 ? 1 : absOffset === 1 ? 0.52 : 0;
 
       return {
         transform: `translate3d(calc(-50% + ${translateX}px), ${translateY}px, 0) rotate(${rotateDeg}deg)`,
@@ -493,19 +397,19 @@ const ShowcaseColumn = ({ columnData, sideOverride, isCompactViewport }) => {
       };
     }
 
-    const verticalSpacing = 58;
+    const verticalSpacing = 62;
     const curveShift = Math.min(absOffset * absOffset * 5, 22);
     const translateX = isRight ? curveShift : -curveShift;
     const translateY = offset * verticalSpacing;
-    const rotateDeg = isRight ? -offset * 6.5 : offset * 6.5;
+    const rotateDeg = isRight ? -offset * 6 : offset * 6;
 
     const opacity =
       absOffset === 0
         ? 1
         : absOffset === 1
-        ? 0.55
+        ? 0.6
         : absOffset === 2
-        ? 0.25
+        ? 0.28
         : 0;
 
     return {
@@ -531,6 +435,8 @@ const ShowcaseColumn = ({ columnData, sideOverride, isCompactViewport }) => {
         label={columnData.sectionTitle || columnData.title}
         isFlipped={isRight}
         isActive={isColumnHovered}
+        isVisible={isVisible}
+        delay={`${baseDelay}ms`}
       />
 
       <div className="column-stage">
@@ -538,10 +444,13 @@ const ShowcaseColumn = ({ columnData, sideOverride, isCompactViewport }) => {
           item={activeItem}
           side={side}
           isArcHovered={isColumnHovered}
+          isVisible={isVisible}
+          delay={`${baseDelay + 120}ms`}
         />
 
         <div
-          className="arc-track"
+          className={`arc-track ${isVisible ? "is-revealed" : ""}`}
+          style={{ "--enter-delay": `${baseDelay + 220}ms` }}
           tabIndex={0}
           role="listbox"
           aria-label={`${columnData.sectionTitle || columnData.title} carousel`}
@@ -580,7 +489,7 @@ const ShowcaseColumn = ({ columnData, sideOverride, isCompactViewport }) => {
                     }}
                   >
                     {!isRight && !isCompactViewport && isActive && (
-                      <span className="arc-arrow">▸</span>
+                      <span className="arc-arrow">▶</span>
                     )}
                     <div className="arc-node-text">
                       <span className="arc-node-title">{item.title}</span>
@@ -589,7 +498,7 @@ const ShowcaseColumn = ({ columnData, sideOverride, isCompactViewport }) => {
                       )}
                     </div>
                     {isRight && !isCompactViewport && isActive && (
-                      <span className="arc-arrow">◂</span>
+                      <span className="arc-arrow">◀</span>
                     )}
                   </a>
                 </li>
@@ -633,7 +542,7 @@ const ShowcaseColumn = ({ columnData, sideOverride, isCompactViewport }) => {
 };
 
 /* =========================================================
-   5. MAIN EXPORTED SECTION
+   6. MAIN EXPORTED SECTION
    ========================================================= */
 export default function ArcShowcaseSection({
   workshops,
@@ -641,10 +550,8 @@ export default function ArcShowcaseSection({
   viewMore = { label: "VIEW MORE", link: "/events" },
 }) {
   const sectionRef = useRef(null);
-  const [hasEntered, setHasEntered] = useState(false);
-  const [isInViewport, setIsInViewport] = useState(true);
+  const [isInViewport, setIsInViewport] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(false);
-  const pointerRef = useRef({ x: 0, y: 0, lastMove: 0 });
 
   useEffect(() => {
     const checkViewport = () => {
@@ -653,49 +560,40 @@ export default function ArcShowcaseSection({
     checkViewport();
     window.addEventListener("resize", checkViewport);
 
-    // Guarantee reveal even if IntersectionObserver is delayed on mobile browsers
-    const fallbackTimer = setTimeout(() => setHasEntered(true), 250);
-
     const observer = new IntersectionObserver(
       ([entry]) => {
         setIsInViewport(entry.isIntersecting);
-        if (entry.isIntersecting) {
-          setHasEntered(true);
-        }
       },
-      { threshold: 0.01 }
+      {
+        threshold: 0.22, // Fires once 22% of the section is clearly visible so user sees the dither wipe
+      }
     );
 
     if (sectionRef.current) observer.observe(sectionRef.current);
 
     return () => {
       window.removeEventListener("resize", checkViewport);
-      clearTimeout(fallbackTimer);
       observer.disconnect();
     };
   }, []);
 
-  const handleSectionPointerMove = (e) => {
-    if (e.pointerType === "touch" || !sectionRef.current) return;
-    const rect = sectionRef.current.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-    pointerRef.current = { x: nx, y: ny, lastMove: performance.now() };
-  };
-
   return (
     <section
       ref={sectionRef}
-      className={`fest-events-viewport ${hasEntered ? "section-entered" : ""}`}
-      onPointerMove={handleSectionPointerMove}
+      className={`fest-events-viewport ${isInViewport ? "is-in-view" : ""}`}
     >
-      <div className="vice-sunset-aura" aria-hidden="true" />
-      <div className="section-entry-horizon" aria-hidden="true" />
-
-      <div className="retro-grid-stage" aria-hidden="true">
-        <div className="retro-grid-plane" />
-        <div className="retro-grid-horizon-fade" />
+      {/* Top Large Stepped Pixel Dither Transition Seam (In) */}
+      <div className="dither-edge-band edge-top" aria-hidden="true">
+        <div className="dither-row row-1" />
+        <div className="dither-row row-2" />
+        <div className="dither-row row-3" />
       </div>
+
+      {/* Clean 16-Bit Dithered Sky & Drifting Pixel Clouds */}
+      <PixelDitherBackground />
+
+      {/* Large Bayer Pixel Dither Wipe Curtain (Animates In & Out on Scroll) */}
+      <PixelDitherCurtain isRevealed={isInViewport} />
 
       <div className="fest-foreground-layer">
         <div className="fest-dual-grid">
@@ -703,33 +601,36 @@ export default function ArcShowcaseSection({
             columnData={workshops}
             sideOverride="left"
             isCompactViewport={isCompactViewport}
+            isVisible={isInViewport}
+            baseDelay={220}
           />
-
-          {/* Render R3F Drone on Desktop Only for Instant Mobile Load & Smooth Scroll */}
-          {!isCompactViewport && (
-            <CenterDroneStage
-              pointerRef={pointerRef}
-              isInViewport={isInViewport}
-            />
-          )}
 
           <ShowcaseColumn
             columnData={competitions}
             sideOverride="right"
             isCompactViewport={isCompactViewport}
+            isVisible={isInViewport}
+            baseDelay={320}
           />
         </div>
 
-        <footer className="fest-bottom-bar">
-          <a href={viewMore.link} className="street-sign-btn">
-            <span className="sign-slash slash-1" />
-            <span className="sign-slash slash-2" />
-            <span className="sign-btn-plate">
-              <span>{viewMore.label}</span>
-              <span className="btn-icon">↗</span>
-            </span>
+        <footer
+          className={`fest-bottom-bar ${isInViewport ? "is-revealed" : ""}`}
+          style={{ "--enter-delay": "520ms" }}
+        >
+          <a href={viewMore.link} className="pixel-arcade-btn">
+            <span className="btn-pip" />
+            <span>{viewMore.label}</span>
+            <span className="btn-arrow">↗</span>
           </a>
         </footer>
+      </div>
+
+      {/* Bottom Large Stepped Pixel Dither Transition Seam (Out) */}
+      <div className="dither-edge-band edge-bottom" aria-hidden="true">
+        <div className="dither-row row-3" />
+        <div className="dither-row row-2" />
+        <div className="dither-row row-1" />
       </div>
     </section>
   );

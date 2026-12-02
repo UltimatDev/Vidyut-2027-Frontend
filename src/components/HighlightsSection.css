@@ -8,67 +8,114 @@
   font-display: swap;
 }
 
-@font-face {
-  font-family: "Frontage Regular";
-  src: url("/fonts/Frontage-Regular.otf") format("opentype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
+/* =========================================================
+   1. NATIVE STICKY PIN RUNWAY (SAFE WITH ALL REACT & LENIS WRAPPERS)
+   ========================================================= */
+.hl-pin-wrapper {
+  --hl-enter: 1;
+  --hl-stage-opacity: 1;
+  --hl-stage-scale: 1;
+  --hl-stage-y: 0px;
+  --hl-header-y: 0px;
+  --hl-pin-progress: 0;
 
-.hl-section {
   position: relative;
   width: 100%;
-  /* Starts directly below the Game Boy section without oversized 100vh blank space */
-  min-height: auto;
-  padding: 1.25rem clamp(1rem, 3.5vw, 3.25rem) clamp(2.5rem, 5vh, 3.5rem);
-  background: linear-gradient(
-    180deg,
-    #090b24 0%,
-    #06081a 35%,
-    #040510 100%
-  );
+  /* Compact 165vh runway: smooth lock-in without a long dead-scroll trap */
+  height: 165vh;
+  background-color: #030308;
   color: #f8fafc;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  overflow: hidden;
   box-sizing: border-box;
 }
 
-.hl-section *,
-.hl-section *::before,
-.hl-section *::after {
+.hl-pin-wrapper *,
+.hl-pin-wrapper *::before,
+.hl-pin-wrapper *::after {
   box-sizing: border-box;
+}
+
+.hl-sticky-stage {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding: clamp(4.75rem, 8.5vh, 5.75rem) clamp(1.25rem, 4vw, 3.5rem) clamp(1.5rem, 3vh, 2.25rem);
+  background: radial-gradient(ellipse 90% 70% at 50% 48%, #090c22 0%, #030308 78%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
 }
 
 /* =========================================================
-   1. INDIGO BRIDGE & 16-BIT PIXEL GRID
+   2. SEAMLESS BLACK-TO-INDIGO ATMOSPHERE (ZERO HARD SEAMS)
    ========================================================= */
-.hl-indigo-bridge {
+.hl-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  opacity: var(--hl-enter);
+}
+
+.hl-ambient-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(95px);
+}
+
+.hl-glow-indigo {
+  width: clamp(360px, 46vw, 680px);
+  height: clamp(320px, 42vw, 580px);
+  top: 12%;
+  left: 8%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.24), transparent 72%);
+}
+
+.hl-glow-cyan {
+  width: clamp(380px, 48vw, 720px);
+  height: clamp(340px, 44vw, 620px);
+  bottom: 8%;
+  right: 8%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.2), transparent 72%);
+}
+
+/* Softly masked micro-grid that fades completely before reaching any screen edge */
+.hl-subtle-grid {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(129, 140, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(129, 140, 248, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 72% 62% at 50% 50%, #000 25%, transparent 92%);
+  -webkit-mask-image: radial-gradient(ellipse 72% 62% at 50% 50%, #000 25%, transparent 92%);
+}
+
+/* Feathered top & bottom seams matching #030308 of adjacent sections */
+.hl-edge-fade-top {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 76px;
-  background: linear-gradient(
-    180deg,
-    rgba(28, 25, 78, 0.78) 0%,
-    rgba(9, 11, 36, 0.2) 65%,
-    transparent 100%
-  );
-  pointer-events: none;
-  z-index: 0;
+  height: 15vh;
+  background: linear-gradient(180deg, #030308 12%, transparent 100%);
 }
 
-.hl-pixel-grid {
+.hl-edge-fade-bottom {
   position: absolute;
-  inset: 0;
-  background-image: linear-gradient(rgba(56, 189, 248, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.055) 1px, transparent 1px);
-  background-size: 20px 20px;
-  pointer-events: none;
-  z-index: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 14vh;
+  background: linear-gradient(0deg, #030308 12%, transparent 100%);
 }
 
+/* =========================================================
+   3. CONTAINER & CLEAN SINGLE-ROW HEADER
+   ========================================================= */
 .hl-container {
   position: relative;
   z-index: 2;
@@ -77,70 +124,69 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: clamp(1rem, 2vh, 1.5rem);
+  gap: clamp(1.1rem, 2.2vh, 1.75rem);
 }
 
-/* =========================================================
-   2. SINGLE CLEAN HEADING ROW
-   ========================================================= */
 .hl-header {
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  opacity: var(--hl-stage-opacity);
+  transform: translate3d(0, var(--hl-header-y), 0);
+  will-change: transform, opacity;
+}
+
+.hl-kicker {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: clamp(0.62rem, 0.88vw, 0.72rem);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: #38bdf8;
+  text-transform: uppercase;
 }
 
 .hl-title {
   margin: 0;
   font-family: "Frontage Bold", sans-serif;
-  font-size: clamp(1.55rem, 3.2vw, 2.5rem);
+  font-size: clamp(1.6rem, 3.2vw, 2.6rem);
   line-height: 1.05;
   letter-spacing: 0.1em;
   color: #ffffff;
-  text-shadow: 3px 3px 0px #1d4ed8;
   text-transform: uppercase;
 }
 
 /* =========================================================
-   3. TWO-COLUMN 16-BIT BLUE CARTRIDGE LAYOUT
+   4. TWO-COLUMN SHOWCASE GRID
    ========================================================= */
 .hl-split-grid {
   display: grid;
-  grid-template-columns: minmax(290px, 335px) 1fr;
-  gap: clamp(1.25rem, 2.8vw, 2.5rem);
+  grid-template-columns: minmax(300px, 340px) 1fr;
+  gap: clamp(1.5rem, 3vw, 2.75rem);
   align-items: center;
+
+  opacity: var(--hl-stage-opacity);
+  transform: translate3d(0, var(--hl-stage-y), 0) scale(var(--hl-stage-scale));
+  will-change: transform, opacity;
 }
 
 /* =========================================================
-   4. 16-BIT BLUE INSTAGRAM CARTRIDGE CARD
+   5. REFINED DARK-GLASS INSTAGRAM CREATOR CARD
    ========================================================= */
 .hl-ig-card {
   width: 100%;
-  max-width: 335px;
+  max-width: 340px;
   margin: 0 auto;
-  background: #080c20;
-  border: 2px solid #2563eb;
-  box-shadow: 5px 5px 0px #1e1b4b;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(13, 17, 38, 0.92), rgba(7, 9, 22, 0.96));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(129, 140, 248, 0.24);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-}
-
-.hl-ig-top-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.42rem 0.75rem;
-  background: #0d1333;
-  border-bottom: 2px solid #1d4ed8;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-
-.hl-ig-sys {
-  color: #38bdf8;
-}
-
-.hl-ig-status {
-  color: #fde047;
 }
 
 .hl-ig-header {
@@ -148,56 +194,79 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  padding: 0.75rem 0.8rem 0.6rem;
+  padding: 0.85rem 0.9rem 0.65rem;
 }
 
 .hl-ig-identity {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
   text-decoration: none;
   min-width: 0;
 }
 
-.hl-ig-avatar-frame {
-  width: 42px;
-  height: 42px;
-  border: 2px solid #38bdf8;
-  background: #050816;
-  box-shadow: 3px 3px 0px #1d4ed8;
+.hl-ig-ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  padding: 2px;
   flex-shrink: 0;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
+  background: linear-gradient(135deg, #38bdf8 0%, #818cf8 55%, #f472b6 100%);
 }
 
-.hl-ig-avatar {
+.hl-ig-avatar,
+.hl-ig-crest {
   width: 100%;
   height: 100%;
+  border-radius: 50%;
+  border: 2px solid #090c1e;
   object-fit: cover;
   display: block;
 }
 
-.hl-ig-info {
+.hl-ig-crest {
+  background: radial-gradient(circle at 30% 30%, #171e42, #060814);
+  display: grid;
+  place-items: center;
+}
+
+.hl-ig-meta {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
+.hl-ig-handle-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .hl-ig-handle {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 700;
-  color: #ffffff;
+  color: #f8fafc;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.hl-ig-verified {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #38bdf8;
+  color: #040610;
+  font-size: 0.56rem;
+  font-weight: 900;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
 .hl-ig-stats {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.6rem;
+  font-size: 0.68rem;
   color: #94a3b8;
   white-space: nowrap;
   overflow: hidden;
@@ -205,31 +274,31 @@
 }
 
 .hl-ig-stats strong {
-  color: #fde047;
+  color: #e2e8f0;
+  font-weight: 700;
 }
 
 .hl-ig-follow-btn {
   flex-shrink: 0;
-  padding: 0.36rem 0.68rem;
-  background: #1d4ed8;
-  border: 2px solid #60a5fa;
-  box-shadow: 2px 2px 0px #0f172a;
+  padding: 0.36rem 0.78rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #4f46e5, #2563eb);
+  border: 1px solid rgba(147, 197, 253, 0.35);
   color: #ffffff;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.64rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   text-decoration: none;
-  transition: background 0.15s ease, transform 0.15s ease;
+  transition: transform 0.2s ease, filter 0.2s ease;
 }
 
 .hl-ig-follow-btn:hover {
-  background: #2563eb;
-  transform: translate(-1px, -1px);
+  transform: translateY(-1px);
+  filter: brightness(1.15);
 }
 
 .hl-ig-bio-wrap {
-  padding: 0 0.8rem 0.65rem;
+  padding: 0 0.9rem 0.7rem;
 }
 
 .hl-ig-display-name {
@@ -242,29 +311,30 @@
 .hl-ig-bio {
   margin: 0;
   font-size: 0.68rem;
-  line-height: 1.35;
-  color: #93c5fd;
+  line-height: 1.38;
+  color: #94a3b8;
 }
 
 .hl-ig-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 0 0.75rem 0.75rem;
+  gap: 5px;
+  padding: 0 0.8rem 0.8rem;
 }
 
 .hl-ig-tile {
   position: relative;
-  aspect-ratio: 1 / 1.06;
+  aspect-ratio: 1 / 1.05;
+  border-radius: 8px;
   overflow: hidden;
-  border: 1px solid rgba(56, 189, 248, 0.32);
+  border: 1px solid rgba(129, 140, 248, 0.22);
   text-decoration: none;
   display: block;
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.2s ease, transform 0.2s ease;
 }
 
 .hl-ig-tile:hover {
-  border-color: #fde047;
+  border-color: #38bdf8;
   transform: translateY(-2px);
 }
 
@@ -278,44 +348,44 @@
 .hl-ig-tile-art {
   width: 100%;
   height: 100%;
-  padding: 0.42rem;
+  padding: 0.45rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
 
-.hl-tile-shade-0 {
-  background: linear-gradient(145deg, #172554 0%, #090d20 100%);
+.hl-shade-0 {
+  background: linear-gradient(145deg, rgba(67, 56, 202, 0.45), rgba(10, 13, 30, 0.95));
 }
 
-.hl-tile-shade-1 {
-  background: linear-gradient(145deg, #1e1b4b 0%, #090c1e 100%);
+.hl-shade-1 {
+  background: linear-gradient(145deg, rgba(14, 116, 144, 0.45), rgba(10, 13, 30, 0.95));
 }
 
-.hl-tile-shade-2 {
-  background: linear-gradient(145deg, #0c4a6e 0%, #070b1a 100%);
+.hl-shade-2 {
+  background: linear-gradient(145deg, rgba(109, 40, 217, 0.42), rgba(10, 13, 30, 0.95));
 }
 
-.hl-ig-tile-num {
+.hl-ig-tile-index {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.56rem;
-  color: #38bdf8;
+  color: rgba(148, 163, 184, 0.85);
 }
 
 .hl-ig-tile-label {
-  font-family: "Frontage Bold", sans-serif;
-  font-size: 0.54rem;
-  line-height: 1.15;
-  letter-spacing: 0.04em;
+  font-size: 0.58rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
   color: #f8fafc;
 }
 
 .hl-ig-reel-badge {
   position: absolute;
-  top: 4px;
-  right: 5px;
-  font-size: 0.54rem;
-  color: #fde047;
+  top: 5px;
+  right: 6px;
+  font-size: 0.52rem;
+  color: #38bdf8;
 }
 
 .hl-ig-footer-btn {
@@ -323,31 +393,30 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0.58rem 0.85rem;
-  background: #0d1333;
-  border-top: 2px solid #1d4ed8;
-  color: #38bdf8;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.65rem;
+  padding: 0.65rem 0.9rem;
+  background: rgba(15, 20, 44, 0.95);
+  border-top: 1px solid rgba(129, 140, 248, 0.18);
+  color: #cbd5e1;
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.04em;
   text-decoration: none;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .hl-ig-footer-btn:hover {
-  background: #1d4ed8;
-  color: #fde047;
+  background: rgba(79, 70, 229, 0.28);
+  color: #ffffff;
 }
 
 /* =========================================================
-   5. YOUTUBE LITE FACADE CAROUSEL
+   6. CINEMATIC YOUTUBE LITE FACADE CAROUSEL
    ========================================================= */
 .hl-yt-col {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.85rem;
   width: 100%;
   touch-action: pan-y;
 }
@@ -363,27 +432,28 @@
 .hl-arrow-btn {
   width: 40px;
   height: 40px;
-  border: 2px solid #38bdf8;
-  background: #080c22;
-  color: #38bdf8;
-  box-shadow: 3px 3px 0px #1e1b4b;
-  font-size: 0.85rem;
+  border-radius: 50%;
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  background: rgba(11, 15, 34, 0.88);
+  backdrop-filter: blur(10px);
+  color: #e2e8f0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   z-index: 6;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
 .hl-arrow-btn:hover:not(:disabled) {
-  background: #1d4ed8;
-  border-color: #fde047;
-  color: #fde047;
+  background: rgba(79, 70, 229, 0.45);
+  border-color: #38bdf8;
+  color: #ffffff;
+  transform: scale(1.06);
 }
 
 .hl-arrow-btn:disabled {
-  opacity: 0.3;
+  opacity: 0.28;
   cursor: not-allowed;
 }
 
@@ -399,7 +469,7 @@
 
 .hl-yt-deck {
   position: relative;
-  width: calc(100% - 104px);
+  width: calc(100% - 108px);
   max-width: 780px;
   aspect-ratio: 16 / 9;
   display: flex;
@@ -410,39 +480,43 @@
 .hl-yt-card {
   position: absolute;
   inset: 0;
+  border-radius: 16px;
   overflow: hidden;
-  background: #06091a;
-  border: 2px solid #38bdf8;
-  box-shadow: 5px 5px 0px #1e1b4b;
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.38s ease;
+  background: #070918;
+  border: 1px solid rgba(129, 140, 248, 0.3);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.82);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.42s ease,
+    filter 0.42s ease;
 }
 
 .hl-yt-card.is-active {
   z-index: 4;
   opacity: 1;
   transform: translateX(0) scale(1);
+  filter: brightness(1);
 }
 
 .hl-yt-card.is-prev {
   z-index: 2;
-  opacity: 0.52;
-  transform: translateX(-16%) scale(0.84);
-  border-color: #3b82f6;
+  opacity: 0.45;
+  transform: translateX(-16%) scale(0.85);
+  filter: brightness(0.55);
   cursor: pointer;
 }
 
 .hl-yt-card.is-next {
   z-index: 2;
-  opacity: 0.52;
-  transform: translateX(16%) scale(0.84);
-  border-color: #3b82f6;
+  opacity: 0.45;
+  transform: translateX(16%) scale(0.85);
+  filter: brightness(0.55);
   cursor: pointer;
 }
 
 .hl-yt-card.is-prev:hover,
 .hl-yt-card.is-next:hover {
-  opacity: 0.85;
+  opacity: 0.78;
+  filter: brightness(0.8);
 }
 
 .hl-yt-card.is-hidden {
@@ -476,21 +550,23 @@
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(6, 8, 22, 0.25) 0%,
-    rgba(6, 8, 22, 0.08) 50%,
-    rgba(6, 8, 22, 0.82) 100%
+    rgba(4, 6, 16, 0.25) 0%,
+    rgba(4, 6, 16, 0.08) 50%,
+    rgba(4, 6, 16, 0.82) 100%
   );
   pointer-events: none;
 }
 
 .hl-card-tag {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 3px 8px;
-  background: #070b1e;
-  border: 1px solid #38bdf8;
-  color: #38bdf8;
+  top: 12px;
+  left: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(8, 12, 28, 0.82);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  color: #cbd5e1;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.62rem;
   font-weight: 700;
@@ -504,42 +580,41 @@
   transform: translate(-50%, -50%);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 0.6rem 1.15rem;
-  border: 2px solid #ffffff;
-  background: rgba(7, 11, 30, 0.94);
-  box-shadow: 4px 4px 0px #1d4ed8;
+  gap: 9px;
+  padding: 0.68rem 1.3rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(11, 15, 36, 0.86);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
   color: #ffffff;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   cursor: pointer;
   z-index: 5;
-  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
 .hl-play-trigger:hover {
   transform: translate(-50%, -50%) scale(1.06);
-  background: #1d4ed8;
-  border-color: #fde047;
-  color: #fde047;
+  background: rgba(79, 70, 229, 0.9);
+  border-color: #38bdf8;
 }
 
-.hl-play-triangle {
-  font-size: 0.72rem;
+.hl-play-icon {
+  font-size: 0.7rem;
   color: #38bdf8;
 }
 
 .hl-card-caption {
   position: absolute;
-  bottom: 10px;
-  left: 12px;
-  right: 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: clamp(0.68rem, 1vw, 0.8rem);
+  bottom: 12px;
+  left: 16px;
+  right: 16px;
+  font-size: clamp(0.74rem, 1.05vw, 0.86rem);
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   color: #f8fafc;
   white-space: nowrap;
   overflow: hidden;
@@ -551,12 +626,11 @@
   height: 100%;
   display: grid;
   place-items: center;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.8rem;
   color: #94a3b8;
 }
 
-/* Dedicated Control Bar Below Frame */
+/* External Controls Bar */
 .hl-yt-controls-bar {
   display: flex;
   align-items: center;
@@ -579,31 +653,47 @@
   height: 4px;
   padding: 0;
   border: none;
-  background: rgba(56, 189, 248, 0.25);
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.3);
   cursor: pointer;
-  transition: width 0.2s ease, background 0.2s ease;
+  transition: width 0.25s ease, background 0.25s ease;
 }
 
 .hl-yt-dot.active {
   width: 30px;
-  background: #fde047;
+  background: #38bdf8;
 }
 
-.hl-yt-counter {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: #94a3b8;
+/* Bottom Pin Progress Indicator */
+.hl-pin-meter {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.2rem;
+}
+
+.hl-pin-meter-track {
+  width: 120px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+}
+
+.hl-pin-meter-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #6366f1, #38bdf8);
+  transform-origin: left center;
+  transform: scaleX(var(--hl-pin-progress));
 }
 
 /* =========================================================
-   6. LAPTOP & MOBILE RESPONSIVENESS
+   7. LAPTOP & MOBILE RESPONSIVENESS
    ========================================================= */
 @media (max-width: 1080px) {
   .hl-split-grid {
-    grid-template-columns: 280px 1fr;
-    gap: 1.25rem;
+    grid-template-columns: 285px 1fr;
+    gap: 1.35rem;
   }
 
   .hl-yt-deck {
@@ -612,18 +702,27 @@
 }
 
 @media (max-width: 880px) {
-  .hl-section {
-    padding: 1rem 0.9rem 2rem;
+  .hl-pin-wrapper {
+    height: 145vh;
+  }
+
+  .hl-sticky-stage {
+    padding: 4.5rem 1rem 1.25rem;
+  }
+
+  .hl-container {
+    gap: 0.85rem;
   }
 
   .hl-split-grid {
     grid-template-columns: 1fr;
-    gap: 1rem;
+    gap: 0.9rem;
   }
 
   /* Full-width 16:9 YouTube player first on mobile */
   .hl-yt-col {
     order: 1;
+    gap: 0.6rem;
   }
 
   .hl-desktop-arrow {
@@ -632,8 +731,8 @@
 
   .hl-mobile-arrow {
     display: inline-flex;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
 
   .hl-yt-deck {
@@ -647,13 +746,16 @@
     pointer-events: none;
   }
 
-  /* Compact Instagram strip below YouTube on mobile */
+  /* Compact Instagram Strip below YouTube on mobile */
   .hl-ig-card {
     order: 2;
     max-width: 540px;
   }
 
-  .hl-ig-top-bar,
+  .hl-ig-header {
+    padding: 0.65rem 0.8rem;
+  }
+
   .hl-ig-bio-wrap {
     display: none;
   }

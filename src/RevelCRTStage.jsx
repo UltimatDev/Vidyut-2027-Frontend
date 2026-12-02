@@ -83,6 +83,7 @@ function PerformerSilhouette({ index }) {
 
 export default function RevelCRTStage({
   droneSrc = "/drone_8s_web.mp4",
+  mobileDroneSrc = "/drone_8s_mobile.mp4",
   preloadedDroneUrl = null,
   loopSrc = "/loop_video.mp4",
   lineup = DEFAULT_REVEL_LINEUP,
@@ -110,6 +111,9 @@ export default function RevelCRTStage({
   const charRefs = useRef([]);
   const glowCharRefs = useRef([]);
 
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth <= 768 : false
+  );
   const [activeDayIdx, setActiveDayIdx] = useState(0);
   const [pulseKey, setPulseKey] = useState(0);
   const [cueLabel, setCueLabel] = useState("SCROLL");
@@ -118,6 +122,14 @@ export default function RevelCRTStage({
 
   const accent = DAY_ACCENTS[activeDayIdx % DAY_ACCENTS.length];
   const currentItem = lineup[activeDayIdx] || lineup[0];
+  const resolvedDroneSrc = isMobileViewport && mobileDroneSrc ? mobileDroneSrc : droneSrc;
+
+  useEffect(() => {
+    const checkViewport = () => setIsMobileViewport(window.innerWidth <= 768);
+    checkViewport();
+    window.addEventListener("resize", checkViewport, { passive: true });
+    return () => window.removeEventListener("resize", checkViewport);
+  }, []);
 
   const selectDay = (nextIdx) => {
     const normalized = (nextIdx + lineup.length) % lineup.length;
@@ -137,9 +149,9 @@ export default function RevelCRTStage({
     });
   }, [activeDayIdx]);
 
-  // 1. Adopt preloaded Blob URL immediately, or lazy-fetch 1800px before viewport
+  // 1. Adopt preloaded Blob URL or trigger early IntersectionObserver fetch
   useEffect(() => {
-    if (preloadedDroneUrl) {
+    if (preloadedDroneUrl && !isMobileViewport) {
       setDroneBlobUrl(preloadedDroneUrl);
       setShouldLoadMedia(true);
       return;
@@ -160,17 +172,19 @@ export default function RevelCRTStage({
 
     observer.observe(section);
     return () => observer.disconnect();
-  }, [preloadedDroneUrl, shouldLoadMedia]);
+  }, [preloadedDroneUrl, isMobileViewport, shouldLoadMedia]);
 
-  // 2. Fetch optimized MP4 into a Blob with AbortController cleanup
+  // 2. Fetch active drone MP4 (desktop or all-keyframe mobile) into memory Blob
   useEffect(() => {
-    if (preloadedDroneUrl || !shouldLoadMedia || !droneSrc) return;
+    if ((preloadedDroneUrl && !isMobileViewport) || !shouldLoadMedia || !resolvedDroneSrc) {
+      return;
+    }
 
     let active = true;
     let createdUrl = null;
     const controller = new AbortController();
 
-    fetch(droneSrc, { signal: controller.signal })
+    fetch(resolvedDroneSrc, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.blob();
@@ -194,7 +208,7 @@ export default function RevelCRTStage({
       controller.abort();
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [preloadedDroneUrl, shouldLoadMedia, droneSrc]);
+  }, [preloadedDroneUrl, isMobileViewport, shouldLoadMedia, resolvedDroneSrc]);
 
   // 3. ScrollTrigger Timeline + Navbar Jump Handler
   useEffect(() => {
@@ -235,8 +249,8 @@ export default function RevelCRTStage({
       return;
     }
 
-    const isMobileViewport = window.innerWidth <= 768;
-    const seekThreshold = isMobileViewport ? 0.028 : 0.012;
+    // Wider threshold on mobile (~24fps step) prevents seek queue backlog on touch screens
+    const seekThreshold = isMobileViewport ? 0.042 : 0.012;
 
     let isSeeking = false;
     let targetTime = 0;
@@ -283,12 +297,10 @@ export default function RevelCRTStage({
     );
     visibilityObserver.observe(section);
 
-    // Allow Navbar "REVEL" item to jump straight to the cards stage
     const scrollToCardsStage = () => {
       if (activeScrollTrigger) {
         const { start, end } = activeScrollTrigger;
-        const cardsTargetY = start + (end - start) * 0.68;
-        window.scrollTo({ top: cardsTargetY, behavior: "smooth" });
+        window.scrollTo({ top: start + (end - start) * 0.68, behavior: "smooth" });
       } else if (stageCards) {
         stageCards.scrollIntoView({ behavior: "smooth", block: "center" });
       }
@@ -328,7 +340,7 @@ export default function RevelCRTStage({
           const resetCrtOverlay = () => {
             gsap.set(crtBeam, { autoAlpha: 0, scaleX: 0, scaleY: 0.25 });
             gsap.set([shutterTop, shutterBottom], { scaleY: 0 });
-            gsap.set(crtStatic, { opacity: 0 });
+            if (crtStatic) gsap.set(crtStatic, { opacity: 0 });
           };
 
           const runCrtChannelSwitch = (toChannel) => {
@@ -360,7 +372,6 @@ export default function RevelCRTStage({
 
             switchTween
               .to(crtScanlines, { opacity: 1, duration: 0.14, ease: "power2.out" }, 0)
-              .to(crtStatic, { opacity: isMobile ? 0.22 : 0.45, duration: 0.14, ease: "power1.in" }, 0.02)
               .to([shutterTop, shutterBottom], { scaleY: 1, duration: 0.22, ease: "power3.in" }, 0)
               .to(
                 crtBeam,
@@ -374,12 +385,17 @@ export default function RevelCRTStage({
                 { scaleX: 1.05, scaleY: 0.2, autoAlpha: 0, duration: 0.18, ease: "power2.out" },
                 0.37
               )
-              .to([shutterTop, shutterBottom], { scaleY: 0, duration: 0.24, ease: "power3.out" }, 0.31)
-              .to(
-                crtStatic,
-                { opacity: toChannel === "loop" ? 0.06 : 0, duration: 0.2, ease: "power2.out" },
-                0.31
-              );
+              .to([shutterTop, shutterBottom], { scaleY: 0, duration: 0.24, ease: "power3.out" }, 0.31);
+
+            if (!isMobile && crtStatic) {
+              switchTween
+                .to(crtStatic, { opacity: 0.45, duration: 0.14, ease: "power1.in" }, 0.02)
+                .to(
+                  crtStatic,
+                  { opacity: toChannel === "loop" ? 0.06 : 0, duration: 0.2, ease: "power2.out" },
+                  0.31
+                );
+            }
           };
 
           gsap.set(bgSlot, { opacity: 1 });
@@ -396,12 +412,13 @@ export default function RevelCRTStage({
           stackTracks.forEach((track, i) => {
             if (!track) return;
             const row = STACK_ROWS[i];
+            if (isMobile && i % 2 === 1) return;
             gsap.fromTo(
               track,
               { xPercent: row.dir === 1 ? 0 : -50 },
               {
                 xPercent: row.dir === 1 ? -50 : 0,
-                duration: row.duration,
+                duration: isMobile ? row.duration * 1.25 : row.duration,
                 ease: "none",
                 repeat: -1,
               }
@@ -428,8 +445,9 @@ export default function RevelCRTStage({
             }
           });
 
+          // Skip heavy CSS video filter on mobile GPU while scrubbing
           gsap.set(droneVideo, {
-            filter: "brightness(2.25) contrast(1.2) saturate(1.25)",
+            filter: isMobile ? "none" : "brightness(2.25) contrast(1.2) saturate(1.25)",
           });
 
           const tl = gsap.timeline({
@@ -438,7 +456,7 @@ export default function RevelCRTStage({
               start: "top top",
               end: isMobile ? "+=440%" : "+=550%",
               pin: true,
-              scrub: isMobile ? 0.9 : 0.65,
+              scrub: isMobile ? 0.8 : 0.65,
               anticipatePin: 1,
               invalidateOnRefresh: true,
               onUpdate: (self) => {
@@ -479,12 +497,12 @@ export default function RevelCRTStage({
             }
           });
 
-          // 2. Zoom through REVEL into full-bleed background drone shot
+          // 2. Zoom through REVEL into full-bleed drone shot
           tl.addLabel("zoomThrough");
           tl.to(
             lettersContainer,
             {
-              scale: isMobile ? 48 : 75,
+              scale: isMobile ? 38 : 75,
               ease: "expo.in",
               duration: 0.9,
             },
@@ -493,7 +511,7 @@ export default function RevelCRTStage({
           tl.to(
             glowContainer,
             {
-              scale: isMobile ? 48 : 75,
+              scale: isMobile ? 38 : 75,
               ease: "expo.in",
               duration: 0.9,
             },
@@ -508,15 +526,17 @@ export default function RevelCRTStage({
             },
             "zoomThrough+=0.35"
           );
-          tl.to(
-            droneVideo,
-            {
-              filter: "brightness(1) contrast(1) saturate(1)",
-              duration: 0.55,
-              ease: "power1.out",
-            },
-            "zoomThrough+=0.2"
-          );
+          if (!isMobile) {
+            tl.to(
+              droneVideo,
+              {
+                filter: "brightness(1) contrast(1) saturate(1)",
+                duration: 0.55,
+                ease: "power1.out",
+              },
+              "zoomThrough+=0.2"
+            );
+          }
           tl.to(
             multiplyLayer,
             {
@@ -527,7 +547,7 @@ export default function RevelCRTStage({
             "zoomThrough+=0.45"
           );
 
-          // 3. Smooth continuous drone scrub in background
+          // 3. Continuous drone scrub in background (desktop + mobile)
           tl.to(
             playhead,
             {
@@ -554,7 +574,7 @@ export default function RevelCRTStage({
             );
           }
 
-          // 4. Reveal centered carousel & background marquee texture
+          // 4. Reveal centered carousel & dithered marquee texture
           tl.addLabel("stageReveal", "zoomThrough+=3.05");
           tl.to(
             stackLayer,
@@ -583,13 +603,13 @@ export default function RevelCRTStage({
           // 5. Hold docked stage briefly
           tl.to({}, { duration: 1.15 });
 
-          // 6. Clean handoff into the next section
+          // 6. Clean outro handoff into next section
           tl.addLabel("parallaxExit");
           tl.to(
             stageCards,
             {
               autoAlpha: 0,
-              y: isMobile ? -36 : -48,
+              y: isMobile ? -34 : -48,
               duration: 0.55,
               ease: "power2.inOut",
             },
@@ -599,7 +619,7 @@ export default function RevelCRTStage({
             stackLayer,
             {
               autoAlpha: 0,
-              y: -56,
+              y: -52,
               duration: 0.6,
               ease: "power2.inOut",
             },
@@ -631,7 +651,7 @@ export default function RevelCRTStage({
       if (rafId) cancelAnimationFrame(rafId);
       mm.revert();
     };
-  }, [droneBlobUrl]);
+  }, [isMobileViewport, droneBlobUrl]);
 
   return (
     <div id="revel-section" className="revel-crt-wrapper">
@@ -814,13 +834,16 @@ export default function RevelCRTStage({
         .revel-marquee-scanlines {
           position: absolute;
           inset: 0;
-          background: repeating-linear-gradient(
-            to bottom,
-            rgba(255, 255, 255, 0.03) 0px,
-            rgba(255, 255, 255, 0.03) 1px,
-            transparent 1px,
-            transparent 4px
-          );
+          background-image:
+            radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+            repeating-linear-gradient(
+              to bottom,
+              rgba(255, 255, 255, 0.035) 0px,
+              rgba(255, 255, 255, 0.035) 1px,
+              transparent 1px,
+              transparent 3px
+            );
+          background-size: 4px 4px, 100% 3px;
           pointer-events: none;
         }
 
@@ -837,13 +860,16 @@ export default function RevelCRTStage({
         }
 
         .revel-crt-scanlines {
-          background: repeating-linear-gradient(
-            to bottom,
-            rgba(255, 255, 255, 0.04) 0px,
-            rgba(255, 255, 255, 0.04) 1px,
-            rgba(0, 0, 0, 0.34) 2px,
-            rgba(0, 0, 0, 0.34) 4px
-          );
+          background-image:
+            radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+            repeating-linear-gradient(
+              to bottom,
+              rgba(255, 255, 255, 0.03) 0px,
+              rgba(255, 255, 255, 0.03) 1px,
+              rgba(0, 0, 0, 0.34) 2px,
+              rgba(0, 0, 0, 0.34) 4px
+            );
+          background-size: 3px 3px, 100% 4px;
         }
 
         .revel-crt-vignette {
@@ -952,7 +978,7 @@ export default function RevelCRTStage({
           position: absolute;
           width: ${LINEUP_CARD_DIMENSIONS.cardWidth};
           height: 100%;
-          border-radius: 18px;
+          border-radius: 14px;
           overflow: hidden;
           cursor: pointer;
           transition:
@@ -961,11 +987,11 @@ export default function RevelCRTStage({
             box-shadow 0.25s ease,
             border-color 0.25s ease;
           background:
-            radial-gradient(circle at 50% 18%, rgba(251, 191, 36, 0.24) 0%, transparent 56%),
-            radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+            radial-gradient(circle at 50% 18%, rgba(251, 191, 36, 0.22) 0%, transparent 56%),
+            radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px),
             linear-gradient(168deg, #b91c1c 0%, #5c0810 56%, #140204 100%);
-          background-size: 100% 100%, 10px 10px, 100% 100%;
-          border: 1px solid rgba(255, 255, 255, 0.14);
+          background-size: 100% 100%, 4px 4px, 100% 100%;
+          border: 1px solid rgba(255, 255, 255, 0.16);
           box-shadow:
             inset 0 1px 0 rgba(255, 255, 255, 0.14),
             0 20px 44px rgba(0, 0, 0, 0.88);
@@ -1095,7 +1121,6 @@ export default function RevelCRTStage({
           box-shadow:
             0 12px 30px rgba(0, 0, 0, 0.75),
             inset 0 1px 0 rgba(255, 255, 255, 0.08);
-          backdrop-filter: blur(10px);
           z-index: 5;
         }
 
@@ -1194,7 +1219,7 @@ export default function RevelCRTStage({
           .revel-lineup-card {
             width: ${LINEUP_CARD_DIMENSIONS.mobileCardWidth};
             padding: 12px 12px 14px;
-            border-radius: 14px;
+            border-radius: 12px;
           }
 
           .revel-lineup-card:not(.is-active) {
@@ -1320,17 +1345,19 @@ export default function RevelCRTStage({
             />
           )}
 
-          <div
-            ref={crtStaticRef}
-            className="revel-crt-static"
-            style={{
-              position: "absolute",
-              inset: 0,
-              opacity: 0,
-              zIndex: 4,
-              pointerEvents: "none",
-            }}
-          />
+          {!isMobileViewport && (
+            <div
+              ref={crtStaticRef}
+              className="revel-crt-static"
+              style={{
+                position: "absolute",
+                inset: 0,
+                opacity: 0,
+                zIndex: 4,
+                pointerEvents: "none",
+              }}
+            />
+          )}
 
           <div
             ref={crtScanlinesRef}
@@ -1476,7 +1503,9 @@ export default function RevelCRTStage({
                       "--day-glow": accent.glow,
                       zIndex: isActive ? 5 : 2,
                       opacity: isActive ? 1 : 0.44,
-                      transform: `translateX(${translateX}%) scale(${scale}) perspective(900px) rotateY(${rotateY}deg)`,
+                      transform: isMobileViewport
+                        ? `translateX(${translateX * 0.72}%) scale(${isActive ? 1 : 0.75})`
+                        : `translateX(${translateX}%) scale(${scale}) perspective(900px) rotateY(${rotateY}deg)`,
                     }}
                   >
                     <div className="revel-card-top">

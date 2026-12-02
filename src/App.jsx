@@ -17,9 +17,10 @@ const HighlightsSection = lazy(() => import('./components/HighlightsSection'));
 const RevelCRTStage = lazy(() => import('./RevelCRTStage'));
 const ArcShowcaseSection = lazy(() => import('./components/ArcShowcaseSection'));
 const ElasticGallery = lazy(() => import('./components/gallery/ElasticGallery'));
-const WinDesktopCatalogPage = lazy(() =>
-  import('./components/events/WinDesktopCatalogPage')
+const EventCatalogPage = lazy(() =>
+  import('./components/events/EventCatalogPage')
 );
+
 // Mounts a lazy section when the user scrolls within rootMargin of it
 function LazySection({ id, minHeight = '60vh', rootMargin = '700px 0px', children }) {
   const containerRef = useRef(null);
@@ -87,11 +88,43 @@ function ScrollManager() {
 function HomePage({ hasEntered, onHeroReady }) {
   useEffect(() => {
     if (!hasEntered) return;
+
     const timer = setTimeout(() => {
       ScrollTrigger.refresh();
     }, 150);
 
-    return () => clearTimeout(timer);
+    // Background warm-up after user enters (never delays RitualLoader)
+    const isDesktop = window.innerWidth > 768;
+    let warmDroneVideo = null;
+    let warmLoopVideo = null;
+
+    if (isDesktop) {
+      warmDroneVideo = document.createElement('video');
+      warmDroneVideo.preload = 'auto';
+      warmDroneVideo.muted = true;
+      warmDroneVideo.playsInline = true;
+      warmDroneVideo.src = '/drone_8s_web.mp4';
+      warmDroneVideo.load();
+    }
+
+    warmLoopVideo = document.createElement('video');
+    warmLoopVideo.preload = 'metadata';
+    warmLoopVideo.muted = true;
+    warmLoopVideo.playsInline = true;
+    warmLoopVideo.src = '/loop_video.mp4';
+    warmLoopVideo.load();
+
+    return () => {
+      clearTimeout(timer);
+      if (warmDroneVideo) {
+        warmDroneVideo.removeAttribute('src');
+        warmDroneVideo.load();
+      }
+      if (warmLoopVideo) {
+        warmLoopVideo.removeAttribute('src');
+        warmLoopVideo.load();
+      }
+    };
   }, [hasEntered]);
 
   return (
@@ -106,10 +139,11 @@ function HomePage({ hasEntered, onHeroReady }) {
           <HighlightsSection />
         </LazySection>
 
-        {/* Revel CRT Stage: starts loading 1800px before viewport */}
-        <LazySection id="revel" minHeight="100vh" rootMargin="1800px 0px">
+        {/* Revel CRT Stage: starts loading 1400px before viewport */}
+        <LazySection id="revel" minHeight="100vh" rootMargin="1400px 0px">
           <RevelCRTStage
             droneSrc="/drone_8s_web.mp4"
+            mobileDroneSrc="/drone_8s_mobile.mp4"
             loopSrc="/loop_video.mp4"
             lineup={DEFAULT_REVEL_LINEUP}
           />
@@ -235,22 +269,22 @@ function App() {
           }
         />
         <Route
-  path="/workshops"
-  element={
-    <Suspense fallback={<div style={{ minHeight: '100vh', background: '#0c0814' }} />}>
-      <WinDesktopCatalogPage mode="workshops" />
-    </Suspense>
-  }
-/>
-<Route
-  path="/competitions"
-  element={
-    <Suspense fallback={<div style={{ minHeight: '100vh', background: '#110709' }} />}>
-      <WinDesktopCatalogPage mode="competitions" />
-    </Suspense>
-  }
-/>
-<Route path="/register" element={<BlankPage title="Register" />} />
+          path="/workshops"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100vh', background: '#0a0808' }} />}>
+              <EventCatalogPage mode="workshops" />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/competitions"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100vh', background: '#0a0808' }} />}>
+              <EventCatalogPage mode="competitions" />
+            </Suspense>
+          }
+        />
+        <Route path="/register" element={<BlankPage title="Register" />} />
       </Routes>
 
       <Footer />

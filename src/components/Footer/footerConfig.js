@@ -1,7 +1,15 @@
 export const FOOTER_CONFIG = {
   brandTitle: 'VIDYUT',
-  logoSrc: '/logo.svg', // Update with your actual logo path
+  logoSrc: '/logo.svg',
   logoAlt: 'Vidyut Multifest Emblem',
+  address: {
+    title: 'Venue & Address',
+    lines: [
+      'Amrita Vishwa Vidyapeetham',
+      'Amritapuri Campus, Clappana P.O.',
+      'Kollam, Kerala - 690525',
+    ],
+  },
   copyrightText: '© 2027 - Vidyut, Amrita Vishwa Vidyapeetham',
   socials: [
     { name: 'Instagram', href: 'https://instagram.com/vidyutmultifest', icon: 'instagram' },

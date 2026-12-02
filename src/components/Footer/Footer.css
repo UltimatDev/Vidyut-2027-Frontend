@@ -4,8 +4,13 @@
   color: #ffffff;
   padding: 4rem 1.5rem 2.5rem;
   box-sizing: border-box;
-  overflow: hidden;
   user-select: none;
+}
+
+.vidyut-footer *,
+.vidyut-footer *::before,
+.vidyut-footer *::after {
+  box-sizing: border-box;
 }
 
 .vidyut-footer-container {
@@ -15,28 +20,22 @@
   flex-direction: column;
 }
 
-/* Oversized Wordmark */
-.vidyut-wordmark {
+.vidyut-wordmark-wrapper {
   width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-family: 'Frontage Regular',  'Impact', 'Arial Black', sans-serif;
-  font-weight: 900;
-  text-transform: uppercase;
-  line-height: 0.85;
-  font-size: clamp(3.2rem, 17vw, 15.5rem);
   margin-bottom: 3.5rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
-.vidyut-wordmark-letter {
-  display: inline-block;
-  transform: scaleY(1.25);
-  transform-origin: center;
-  color: #ffffff;
+.vidyut-wordmark-svg {
+  width: 100%;
+  height: auto;
+  max-height: 290px;
+  display: block;
+  overflow: visible;
 }
 
-/* Middle Content: Logo/Socials + Navigation Links */
 .vidyut-footer-main {
   display: flex;
   flex-direction: column;
@@ -51,22 +50,30 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 1.5rem;
+  max-width: 300px;
 }
 
-.vidyut-footer-logo {
-  width: 4.5rem;
-  height: 4.5rem;
-  object-fit: contain;
-}
-
-.vidyut-social-links {
+.vidyut-brand-header {
   display: flex;
   align-items: center;
   gap: 1.25rem;
 }
 
+.vidyut-footer-logo {
+  width: 4.25rem;
+  height: 4.25rem;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.vidyut-social-links {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+}
+
 .vidyut-social-link {
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(255, 255, 255, 0.85);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -74,7 +81,7 @@
 }
 
 .vidyut-social-link:hover {
-  color: #FB2576;
+  color: #ffffff;
   transform: translateY(-2px);
 }
 
@@ -84,11 +91,28 @@
   fill: currentColor;
 }
 
-/* Navigation Columns */
+.vidyut-address-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  font-style: normal;
+}
+
+.vidyut-address-title {
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  margin-bottom: 0.15rem;
+}
+
 .vidyut-links-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2rem 3rem;
+  gap: 2rem 2.5rem;
   width: 100%;
 }
 
@@ -102,7 +126,7 @@
 }
 
 .vidyut-nav-link {
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.8);
   text-decoration: none;
   font-size: 0.95rem;
   font-weight: 500;
@@ -113,21 +137,20 @@
   color: #ffffff;
 }
 
-/* Bottom Copyright */
 .vidyut-footer-bottom {
   width: 100%;
   text-align: center;
-  padding-top: 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .vidyut-copyright {
   margin: 0;
   font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.55);
   letter-spacing: 0.03em;
 }
 
-/* Tablet & Small Desktop (640px+) */
 @media (min-width: 640px) {
   .vidyut-links-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -135,34 +158,24 @@
   }
 }
 
-/* Desktop (768px+) */
-@media (min-width: 768px) {
+@media (min-width: 860px) {
   .vidyut-footer {
     padding: 5rem 4rem 2.5rem;
   }
 
-  .vidyut-wordmark {
-    margin-bottom: 5.5rem;
+  .vidyut-wordmark-wrapper {
+    margin-bottom: 4.5rem;
   }
 
   .vidyut-footer-main {
     flex-direction: row;
     align-items: flex-start;
-    gap: 2rem;
-  }
-
-  .vidyut-brand-section {
-    align-items: center;
-  }
-
-  .vidyut-footer-logo {
-    width: 5rem;
-    height: 5rem;
+    gap: 3rem;
   }
 
   .vidyut-links-grid {
     width: auto;
-    gap: 2rem 5.5rem;
+    gap: 2rem 5rem;
   }
 
   .vidyut-nav-link {
@@ -172,21 +185,4 @@
   .vidyut-copyright {
     font-size: 0.875rem;
   }
-}
-
-/* --- FRONTAGE FONT FACES --- */
-@font-face {
-  font-family: 'Frontage Bold';
-  src: url('../../assets/fonts/Frontage-Bold.otf') format('opentype');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Frontage Regular';
-  src: url('../../assets/fonts/Frontage-Regular.otf') format('opentype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
 }

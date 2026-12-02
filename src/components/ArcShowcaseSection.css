@@ -5,6 +5,8 @@
   --deep-indigo: #150050;
   --royal-violet: #3F0071;
   --neon-magenta: #FB2576;
+  --pixel-cyan: #00F0FF;
+  --pixel-gold: #FFB703;
   --text-white: #FFFFFF;
 
   position: relative;
@@ -13,128 +15,255 @@
   min-height: 100vh;
   width: 100%;
   box-sizing: border-box;
-  padding: 3rem 3vw 2.5rem;
+  padding: 6rem 4vw 6rem;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  font-family: "Frontage", "Space Grotesk", sans-serif;
+  font-family: "Frontage", "Press Start 2P", "Space Grotesk", monospace;
+  image-rendering: pixelated;
   overflow-x: clip;
   overflow-y: visible;
 }
 
 /* =========================================================
-   ATMOSPHERE & HORIZON LINE
+   1. LARGE STEPPED PIXEL DITHER EDGE BANDS (TOP IN & BOTTOM OUT)
    ========================================================= */
-.vice-sunset-aura {
+.dither-edge-band {
   position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    ellipse 78% 45% at 50% 52%,
-    rgba(63, 0, 113, 0.34) 0%,
-    rgba(21, 0, 80, 0.2) 48%,
-    transparent 82%
-  );
-  pointer-events: none;
-  z-index: 0;
-}
-
-.section-entry-horizon {
-  position: absolute;
-  top: 0;
   left: 0;
   right: 0;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--royal-violet) 25%,
-    var(--neon-magenta) 50%,
-    var(--royal-violet) 75%,
-    transparent 100%
-  );
-  transform: scaleX(0);
-  transform-origin: center center;
-  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
-  z-index: 5;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
 }
 
-.fest-events-viewport.section-entered .section-entry-horizon {
-  transform: scaleX(1);
+.dither-edge-band.edge-top {
+  top: 0;
+}
+
+.dither-edge-band.edge-bottom {
+  bottom: 0;
+}
+
+.dither-row {
+  width: 100%;
+  height: 28px;
+}
+
+.dither-row.row-1 {
+  background-image: conic-gradient(
+    #000000 90deg,
+    #150050 90deg 180deg,
+    #000000 180deg 270deg,
+    #000000 270deg
+  );
+  background-size: 56px 56px;
+}
+
+.dither-row.row-2 {
+  background-image: conic-gradient(
+    #000000 90deg,
+    #3F0071 90deg 180deg,
+    #000000 180deg 270deg,
+    #150050 270deg
+  );
+  background-size: 56px 56px;
+}
+
+.dither-row.row-3 {
+  height: 18px;
+  background-image: conic-gradient(
+    transparent 90deg,
+    rgba(251, 37, 118, 0.55) 90deg 180deg,
+    transparent 180deg 270deg,
+    rgba(63, 0, 113, 0.75) 270deg
+  );
+  background-size: 36px 36px;
 }
 
 /* =========================================================
-   ANIMATED SCROLLING RETRO GRID FLOOR
+   2. FULL-VIEWPORT LARGE PIXEL DITHER WIPE CURTAIN (IN & OUT)
    ========================================================= */
-.retro-grid-stage {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 48vh;
-  perspective: 380px;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.retro-grid-plane {
-  position: absolute;
-  inset: -60% -50% 0 -50%;
-  transform-origin: center bottom;
-  transform: rotateX(72deg);
-  background-image:
-    linear-gradient(
-      to right,
-      rgba(251, 37, 118, 0.26) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      rgba(115, 25, 195, 0.38) 1px,
-      transparent 1px
-    );
-  background-size: 72px 72px;
-  animation: retroGridForward 3.2s linear infinite;
-  will-change: background-position;
-}
-
-.retro-grid-horizon-fade {
+.pixel-dither-curtain {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    to bottom,
-    #000000 0%,
-    rgba(0, 0, 0, 0.78) 32%,
-    rgba(21, 0, 80, 0.12) 78%,
-    rgba(21, 0, 80, 0.24) 100%
-  );
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  pointer-events: none;
+  z-index: 30;
 }
 
-@keyframes retroGridForward {
-  0% {
-    background-position: 0px 0px;
+.dither-block {
+  display: block;
+  width: 100%;
+  height: 100%;
+  will-change: opacity, transform;
+}
+
+.dither-block.shade-0 {
+  background-color: #000000;
+}
+
+.dither-block.shade-1 {
+  background-color: #150050;
+}
+
+.dither-block.shade-2 {
+  background-color: #3F0071;
+}
+
+/* Covered state when scrolled out of view */
+.pixel-dither-curtain.is-covered .dither-block {
+  opacity: 0.98;
+  transform: scale(1);
+  transition:
+    opacity 0.14s steps(2, end) var(--dither-out-delay, 0ms),
+    transform 0.14s steps(2, end) var(--dither-out-delay, 0ms);
+}
+
+/* Cleared state: Bayer matrix blocks snap out in sequence */
+.pixel-dither-curtain.is-cleared .dither-block {
+  opacity: 0;
+  transform: scale(0.82);
+  transition:
+    opacity 0.16s steps(2, end) var(--dither-in-delay, 0ms),
+    transform 0.16s steps(2, end) var(--dither-in-delay, 0ms);
+}
+
+/* =========================================================
+   3. CLEAN 16-BIT BAYER DITHER SKY & PIXEL CLOUDS
+   ========================================================= */
+.pixel-dither-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.sky-layer.top-void {
+  height: 22%;
+  background: linear-gradient(180deg, #000000 0%, #150050 100%);
+}
+
+.sky-dither-seam.seam-1 {
+  height: 24px;
+  background-image: conic-gradient(
+    #150050 90deg,
+    #240066 90deg 180deg,
+    #150050 180deg 270deg,
+    #240066 270deg
+  );
+  background-size: 16px 16px;
+}
+
+.sky-layer.mid-indigo {
+  height: 28%;
+  background-color: #240066;
+}
+
+.sky-dither-seam.seam-2 {
+  height: 24px;
+  background-image: conic-gradient(
+    #240066 90deg,
+    #3F0071 90deg 180deg,
+    #240066 180deg 270deg,
+    #3F0071 270deg
+  );
+  background-size: 16px 16px;
+}
+
+.sky-layer.lower-violet {
+  height: 24%;
+  background: linear-gradient(180deg, #3F0071 0%, #1b0042 100%);
+}
+
+.sky-dither-seam.seam-3 {
+  height: 24px;
+  background-image: conic-gradient(
+    #1b0042 90deg,
+    #080018 90deg 180deg,
+    #1b0042 180deg 270deg,
+    #080018 270deg
+  );
+  background-size: 16px 16px;
+}
+
+.sky-layer.bottom-void {
+  flex: 1;
+  background: linear-gradient(180deg, #080018 0%, #000000 100%);
+}
+
+/* Crisp 16-Bit Twinkle Stars */
+.pixel-stars-layer {
+  position: absolute;
+  inset: 0 0 38% 0;
+  background-image:
+    radial-gradient(2px 2px at 11% 20%, #FFFFFF 50%, transparent 100%),
+    radial-gradient(3px 3px at 27% 13%, #00F0FF 50%, transparent 100%),
+    radial-gradient(2px 2px at 48% 25%, #FB2576 50%, transparent 100%),
+    radial-gradient(3px 3px at 69% 15%, #FFFFFF 50%, transparent 100%),
+    radial-gradient(2px 2px at 88% 22%, #00F0FF 50%, transparent 100%);
+  background-size: 400px 240px;
+}
+
+.pixel-cloud {
+  position: absolute;
+  width: 150px;
+  height: auto;
+  opacity: 0.52;
+  animation: pixelCloudDrift 32s steps(64, end) infinite alternate;
+}
+
+.pixel-cloud.cloud-left {
+  top: 22%;
+  left: 34%;
+}
+
+.pixel-cloud.cloud-right {
+  top: 28%;
+  right: 33%;
+  width: 130px;
+  animation-delay: -14s;
+}
+
+@keyframes pixelCloudDrift {
+  from {
+    transform: translateX(-18px);
   }
-  100% {
-    background-position: 0px 72px;
+  to {
+    transform: translateX(18px);
   }
 }
 
 /* =========================================================
-   SAFE ENTRANCE TRANSITIONS (NEVER STUCK INVISIBLE)
+   4. CHOREOGRAPHED ELEMENT ENTRANCE (FOLLOWS DITHER WIPE)
    ========================================================= */
-.fest-events-viewport .showcase-column,
-.fest-events-viewport .center-drone-stage,
-.fest-events-viewport .fest-bottom-bar {
-  transform: translateY(18px);
-  transition: transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+.pixel-sign-header,
+.comet-perspective-wrapper,
+.arc-track,
+.fest-bottom-bar {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.45s steps(5, end) var(--enter-delay, 0ms),
+    transform 0.45s steps(5, end) var(--enter-delay, 0ms);
 }
 
-.fest-events-viewport.section-entered .showcase-column,
-.fest-events-viewport.section-entered .center-drone-stage,
-.fest-events-viewport.section-entered .fest-bottom-bar {
+.pixel-sign-header.is-revealed,
+.comet-perspective-wrapper.is-revealed,
+.arc-track.is-revealed,
+.fest-bottom-bar.is-revealed {
+  opacity: 1;
   transform: translateY(0);
 }
 
 /* =========================================================
-   FOREGROUND 3-TRACK DESKTOP GRID (LEFT | DRONE | RIGHT)
+   5. BALANCED TWO-COLUMN SHOWCASE GRID (NO CENTER CLUTTER)
    ========================================================= */
 .fest-foreground-layer {
   position: relative;
@@ -143,15 +272,15 @@
   flex-direction: column;
   justify-content: space-between;
   width: 100%;
-  max-width: 1580px;
+  max-width: 1440px;
   margin: 0 auto;
-  gap: 2.25rem;
+  gap: 2.75rem;
 }
 
 .fest-dual-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 240px minmax(0, 1fr);
-  gap: 0.75rem;
+  grid-template-columns: 1fr 1fr;
+  gap: 3.5rem;
   align-items: center;
   width: 100%;
 }
@@ -163,127 +292,75 @@
   min-width: 0;
 }
 
-/* Center Wireframe Drone Stage */
-.center-drone-stage {
-  position: relative;
-  width: 240px;
-  height: 265px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 15;
-}
-
-.drone-canvas-box {
-  width: 240px;
-  height: 235px;
-  overflow: visible;
-}
-
-.drone-telemetry-tag {
-  font-family: monospace;
-  font-size: 0.6rem;
-  letter-spacing: 0.18em;
-  color: rgba(255, 255, 255, 0.42);
-  margin-top: -6px;
-  transition: color 0.3s ease;
-}
-
-.drone-telemetry-tag.is-locked {
-  color: var(--neon-magenta);
-}
-
 /* =========================================================
-   STREET-SIGN HEADERS
+   6. PIXEL-STEPPED STREET-SIGN HEADERS
    ========================================================= */
-.street-sign-header {
+.pixel-sign-header {
   display: inline-flex;
-  align-items: stretch;
+  align-items: center;
   gap: 6px;
-  margin-bottom: 1.75rem;
-  transform: skewX(-14deg);
+  margin-bottom: 1.85rem;
   user-select: none;
   cursor: pointer;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.street-sign-header.is-flipped {
+.pixel-sign-header.is-flipped {
   flex-direction: row-reverse;
-  transform: skewX(14deg);
 }
 
-.street-sign-header.is-active,
-.street-sign-header:hover {
-  transform: skewX(-14deg) translate(-2px, -3px) scale(1.025);
+.pixel-sign-header.is-revealed.is-active,
+.pixel-sign-header.is-revealed:hover {
+  transform: translate(-2px, -3px);
 }
 
-.street-sign-header.is-flipped.is-active,
-.street-sign-header.is-flipped:hover {
-  transform: skewX(14deg) translate(2px, -3px) scale(1.025);
+.pixel-sign-header.is-flipped.is-revealed.is-active,
+.pixel-sign-header.is-flipped.is-revealed:hover {
+  transform: translate(2px, -3px);
 }
 
-.sign-slash {
+.pixel-pip {
   display: block;
-  width: 9px;
-  background: linear-gradient(180deg, var(--neon-magenta) 0%, #9D0B48 100%);
-  box-shadow: 4px 4px 0px var(--royal-violet);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  width: 8px;
+  height: 38px;
+  background-color: var(--neon-magenta);
+  border: 2px solid var(--pixel-cyan);
+  box-shadow: 3px 3px 0px var(--royal-violet);
 }
 
-.street-sign-header.is-flipped .sign-slash {
-  box-shadow: -4px 4px 0px var(--royal-violet);
+.pixel-pip.pip-2 {
+  width: 12px;
 }
 
-.sign-slash.slash-2 {
-  width: 13px;
-}
-
-.sign-plate {
-  background: linear-gradient(135deg, var(--neon-magenta) 0%, #B81258 100%);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  padding: 0.58rem 1.75rem;
-  box-shadow: 5px 5px 0px var(--royal-violet);
+.pixel-sign-plate {
+  background: linear-gradient(135deg, var(--deep-indigo) 0%, var(--royal-violet) 100%);
+  border: 2px solid var(--neon-magenta);
+  outline: 2px solid var(--pixel-cyan);
+  outline-offset: -5px;
+  padding: 0.7rem 1.95rem;
+  box-shadow: 5px 5px 0px var(--neon-magenta);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: box-shadow 0.25s ease;
 }
 
-.street-sign-header.is-flipped .sign-plate {
-  box-shadow: -5px 5px 0px var(--royal-violet);
-}
-
-.sign-text {
-  display: inline-block;
-  transform: skewX(14deg);
+.pixel-sign-text {
   color: var(--text-white);
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-  font-size: clamp(1.05rem, 1.55vw, 1.4rem);
+  text-shadow: 2px 2px 0px #000000;
+  font-size: clamp(1.05rem, 1.5vw, 1.38rem);
   font-weight: 900;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   line-height: 1;
-  transition: letter-spacing 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.street-sign-header:hover .sign-text {
-  letter-spacing: 0.18em;
-}
-
-.street-sign-header.is-flipped .sign-text {
-  transform: skewX(-14deg);
 }
 
 /* =========================================================
-   INNER COLUMN STAGE: CARD + ARC
+   7. INNER COLUMN STAGE: PIXEL DITHER CARD + CURVED ARC
    ========================================================= */
 .column-stage {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1.5rem;
+  gap: 2rem;
   width: 100%;
   min-height: 430px;
 }
@@ -296,7 +373,7 @@
   perspective: 950px;
   transform-style: preserve-3d;
   flex-shrink: 0;
-  width: clamp(215px, 17vw, 265px);
+  width: clamp(225px, 18.5vw, 275px);
   touch-action: pan-y;
   z-index: 20;
 }
@@ -305,31 +382,40 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  padding: 11px 11px 9px;
-  border-radius: 14px;
-  background: linear-gradient(155deg, #1b0542 0%, #0b001f 100%);
-  border: 1px solid rgba(251, 37, 118, 0.38);
-  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.95),
-              inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  padding: 10px 10px 9px;
+  border-radius: 2px;
+  background: linear-gradient(160deg, #1b0542 0%, #0b001f 100%);
+  border: 2px solid var(--neon-magenta);
+  box-shadow: 6px 6px 0px var(--royal-violet),
+              0 22px 48px rgba(0, 0, 0, 0.92);
   text-decoration: none;
   color: var(--text-white);
   position: relative;
   transform-style: preserve-3d;
   touch-action: pan-y;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  transition: border-color 0.2s steps(2, end), box-shadow 0.2s steps(2, end);
   will-change: transform;
 }
 
+.comet-card.is-right {
+  box-shadow: -6px 6px 0px var(--royal-violet),
+              0 22px 48px rgba(0, 0, 0, 0.92);
+}
+
 .comet-card.is-highlighted {
-  border-color: var(--neon-magenta);
-  box-shadow: 0 28px 60px rgba(251, 37, 118, 0.26),
-              inset 0 1px 0 rgba(251, 37, 118, 0.45);
+  border-color: var(--pixel-cyan);
+  box-shadow: 7px 7px 0px var(--neon-magenta),
+              0 26px 55px rgba(251, 37, 118, 0.28);
+}
+
+.comet-card.is-right.is-highlighted {
+  box-shadow: -7px 7px 0px var(--neon-magenta),
+              0 26px 55px rgba(251, 37, 118, 0.28);
 }
 
 .comet-sheen {
   position: absolute;
   inset: 0;
-  border-radius: 14px;
   pointer-events: none;
   z-index: 4;
 }
@@ -338,10 +424,9 @@
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1.414;
-  border-radius: 9px;
   overflow: hidden;
   background-color: var(--deep-indigo);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 2px solid var(--pixel-cyan);
   transform: translateZ(12px);
   transform-style: preserve-3d;
 }
@@ -351,102 +436,109 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  animation: posterSoftFade 0.38s cubic-bezier(0.16, 1, 0.3, 1);
-  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Styled Fallback when poster image hasn't been added yet */
+.card-pixel-dither-overlay {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.24) 1px, transparent 0);
+  background-size: 4px 4px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.card-pixel-dither-overlay.is-flashing {
+  background-color: rgba(251, 37, 118, 0.35);
+  background-image: conic-gradient(
+    rgba(21, 0, 80, 0.88) 90deg,
+    rgba(251, 37, 118, 0.72) 90deg 180deg,
+    rgba(0, 240, 255, 0.45) 180deg 270deg,
+    rgba(0, 0, 0, 0.88) 270deg
+  );
+  background-size: 24px 24px;
+}
+
+/* Clean, Minimalist Pixel-Dither Poster Fallback */
 .comet-poster-fallback {
   position: relative;
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: 1.25rem;
-  box-sizing: border-box;
-  background: radial-gradient(circle at 75% 25%, rgba(251, 37, 118, 0.35), transparent 55%),
-              linear-gradient(160deg, #240066 0%, #0c0024 100%);
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  background: linear-gradient(180deg, #150050 0%, #3F0071 58%, #09001a 100%);
+  overflow: hidden;
 }
 
-.fallback-grid-pattern {
+.fallback-dither-mesh {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-image: conic-gradient(
+    rgba(251, 37, 118, 0.14) 90deg,
+    transparent 90deg 180deg,
+    rgba(0, 240, 255, 0.08) 180deg 270deg,
+    transparent 270deg
+  );
+  background-size: 16px 16px;
 }
 
-.fallback-code {
+.fallback-pixel-emblem {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--pixel-gold) 0px,
+    var(--pixel-gold) 12px,
+    var(--neon-magenta) 12px,
+    var(--neon-magenta) 22px
+  );
+  clip-path: polygon(
+    25% 0%, 75% 0%, 75% 12%, 90% 12%, 90% 25%, 100% 25%,
+    100% 75%, 90% 75%, 90% 90%, 75% 90%, 75% 100%,
+    25% 100%, 25% 90%, 10% 90%, 10% 75%, 0% 75%,
+    0% 25%, 10% 25%, 10% 12%, 25% 12%
+  );
+  opacity: 0.85;
+}
+
+.fallback-hint {
   position: relative;
   font-family: monospace;
-  font-size: 0.75rem;
-  color: var(--neon-magenta);
-  margin-bottom: 0.35rem;
-}
-
-.fallback-title {
-  position: relative;
-  font-size: 1.25rem;
-  font-weight: 900;
-  line-height: 1.15;
-  letter-spacing: 0.06em;
-  color: var(--text-white);
-  margin-bottom: 0.4rem;
-}
-
-.fallback-sub {
-  position: relative;
-  font-size: 0.65rem;
-  letter-spacing: 0.12em;
-  color: rgba(255, 255, 255, 0.65);
-}
-
-@keyframes posterSoftFade {
-  from {
-    opacity: 0.5;
-    transform: scale(1.025);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.comet-card.is-highlighted .comet-poster-img {
-  transform: scale(1.04);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  color: rgba(0, 240, 255, 0.65);
 }
 
 .comet-top-badge {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  background-color: rgba(0, 0, 0, 0.86);
-  color: var(--neon-magenta);
-  border: 1px solid rgba(251, 37, 118, 0.75);
-  padding: 0.24rem 0.55rem;
-  font-size: 0.58rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  border-radius: 3px;
+  top: 8px;
+  left: 8px;
+  background-color: #000000;
+  color: var(--pixel-cyan);
+  border: 1.5px solid var(--neon-magenta);
+  padding: 0.25rem 0.55rem;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
   transform: translateZ(20px);
-  z-index: 2;
+  z-index: 3;
 }
 
 .comet-hover-drawer {
   position: absolute;
   inset: auto 0 0 0;
   padding: 0.85rem 0.75rem 0.7rem;
-  background: linear-gradient(to top, #000000 12%, rgba(21, 0, 80, 0.94) 82%, transparent 100%);
-  border-top: 1px solid var(--neon-magenta);
+  background: linear-gradient(to top, #000000 18%, rgba(21, 0, 80, 0.96) 85%, transparent 100%);
+  border-top: 2px solid var(--pixel-cyan);
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   transform: translateY(100%) translateZ(16px);
   opacity: 0;
-  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-              opacity 0.26s ease;
+  transition: transform 0.24s steps(4, end), opacity 0.2s ease;
   z-index: 3;
 }
 
@@ -457,15 +549,15 @@
 
 .comet-drawer-sub {
   font-size: 0.58rem;
-  letter-spacing: 0.12em;
-  color: rgba(255, 255, 255, 0.85);
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .comet-drawer-cta {
   font-size: 0.64rem;
   font-weight: 800;
-  letter-spacing: 0.14em;
-  color: var(--neon-magenta);
+  letter-spacing: 0.12em;
+  color: var(--pixel-gold);
 }
 
 .comet-card-footer {
@@ -473,14 +565,14 @@
   justify-content: space-between;
   align-items: center;
   padding-top: 9px;
-  padding-inline: 4px;
+  padding-inline: 3px;
   font-size: 0.68rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   transform: translateZ(6px);
 }
 
 .comet-footer-title {
-  font-weight: 700;
+  font-weight: 800;
   color: var(--text-white);
   white-space: nowrap;
   overflow: hidden;
@@ -491,11 +583,11 @@
 .comet-footer-code {
   font-family: monospace;
   font-size: 0.68rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--pixel-cyan);
 }
 
 /* =========================================================
-   CURVED ARC CAROUSEL
+   8. CURVED ARC CAROUSEL
    ========================================================= */
 .arc-track {
   position: relative;
@@ -567,17 +659,17 @@
 
 .arc-node {
   position: absolute;
-  left: 14px;
+  left: 16px;
   transform-origin: left center;
-  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1),
-              opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1);
   white-space: nowrap;
   user-select: none;
 }
 
 .showcase-column.col-right .arc-node {
   left: auto;
-  right: 14px;
+  right: 16px;
   transform-origin: right center;
   text-align: right;
 }
@@ -585,11 +677,11 @@
 .arc-node-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
   text-decoration: none;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, 0.45);
   padding: 6px 0;
-  transition: color 0.32s ease;
+  transition: color 0.2s steps(2, end);
 }
 
 .arc-node.is-active .arc-node-link,
@@ -598,8 +690,8 @@
 }
 
 .arc-arrow {
-  color: var(--neon-magenta);
-  font-size: 0.9rem;
+  color: var(--pixel-cyan);
+  font-size: 0.92rem;
 }
 
 .arc-node-text {
@@ -608,17 +700,18 @@
 }
 
 .arc-node-title {
-  font-size: clamp(0.85rem, 1.12vw, 1.1rem);
+  font-size: clamp(0.92rem, 1.25vw, 1.2rem);
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  text-shadow: 2px 2px 0px #000000;
 }
 
 .arc-node-subtitle {
-  font-size: 0.58rem;
+  font-size: 0.6rem;
   letter-spacing: 0.12em;
-  color: rgba(251, 37, 118, 0.85);
-  margin-top: 2px;
+  color: var(--pixel-cyan);
+  margin-top: 3px;
 }
 
 .arc-mobile-controls {
@@ -626,7 +719,7 @@
 }
 
 /* =========================================================
-   STREET SIGN VIEW MORE CTA BUTTON
+   9. PIXEL-ARCADE VIEW MORE CTA BUTTON
    ========================================================= */
 .fest-bottom-bar {
   display: flex;
@@ -634,85 +727,58 @@
   margin-top: 0.5rem;
 }
 
-.street-sign-btn {
-  display: inline-flex;
-  align-items: stretch;
-  gap: 6px;
-  text-decoration: none;
-  transform: skewX(-14deg);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.street-sign-btn .sign-slash {
-  width: 9px;
-  background: linear-gradient(180deg, var(--neon-magenta) 0%, #9D0B48 100%);
-  box-shadow: 4px 4px 0px var(--royal-violet);
-}
-
-.street-sign-btn .sign-slash.slash-2 {
-  width: 13px;
-}
-
-.sign-btn-plate {
+.pixel-arcade-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.85rem 2.1rem;
-  background-color: var(--deep-indigo);
+  gap: 0.75rem;
+  padding: 0.95rem 2.35rem;
+  background-color: #080018;
   color: var(--text-white);
-  border: 1.5px solid var(--neon-magenta);
-  box-shadow: 5px 5px 0px var(--royal-violet);
-  font-size: 0.86rem;
+  border: 2px solid var(--neon-magenta);
+  box-shadow: 0 0 0 2px var(--pixel-cyan), 6px 6px 0px var(--royal-violet);
+  font-size: 0.88rem;
   font-weight: 900;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.18em;
+  text-decoration: none;
   text-transform: uppercase;
-  transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+  transition: transform 0.16s steps(2, end),
+              background-color 0.16s steps(2, end),
+              color 0.16s steps(2, end);
 }
 
-.sign-btn-plate > span {
-  display: inline-block;
-  transform: skewX(14deg);
+.pixel-arcade-btn .btn-pip {
+  width: 8px;
+  height: 8px;
+  background-color: var(--pixel-gold);
 }
 
-.street-sign-btn:hover {
-  transform: skewX(-14deg) translate(-2px, -3px);
-}
-
-.street-sign-btn:hover .sign-btn-plate {
+.pixel-arcade-btn:hover {
   background-color: var(--neon-magenta);
-  color: var(--bg-black);
-  box-shadow: 7px 7px 0px var(--royal-violet);
+  color: #000000;
+  transform: translate(-2px, -3px);
 }
 
-.street-sign-btn:hover .sign-slash {
-  box-shadow: 6px 6px 0px var(--royal-violet);
+.pixel-arcade-btn:hover .btn-pip {
+  background-color: #000000;
 }
 
 /* =========================================================
-   RESPONSIVE BREAKPOINTS (MOBILE-FIRST STACK & SCROLL SAFE)
+   10. RESPONSIVE BREAKPOINTS
    ========================================================= */
-@media (max-width: 1280px) {
-  .fest-dual-grid {
-    grid-template-columns: minmax(0, 1fr) 200px minmax(0, 1fr);
-    gap: 0.5rem;
-  }
-
-  .center-drone-stage {
-    width: 200px;
-    height: 225px;
-  }
-
-  .drone-canvas-box {
-    width: 200px;
-    height: 200px;
-  }
-}
-
 @media (max-width: 1024px) {
   .fest-events-viewport {
     height: auto;
     min-height: auto;
-    padding: 4.5rem 5vw 3.5rem;
+    padding: 5.5rem 5vw 5rem;
+  }
+
+  .pixel-dither-curtain {
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(16, 1fr);
+  }
+
+  .pixel-cloud {
+    width: 105px;
   }
 
   .fest-dual-grid {
@@ -741,18 +807,6 @@
 
   .comet-card {
     transform: rotateX(4deg) rotateY(0deg) !important;
-  }
-
-  .comet-card.is-left {
-    box-shadow: 0 20px 42px rgba(0, 0, 0, 0.92),
-                4px 4px 0px var(--royal-violet),
-                inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  }
-
-  .comet-card.is-right {
-    box-shadow: 0 20px 42px rgba(0, 0, 0, 0.92),
-                -4px 4px 0px var(--royal-violet),
-                inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
 
   .arc-track,
@@ -798,7 +852,7 @@
   }
 
   .arc-node-title {
-    font-size: 0.98rem;
+    font-size: 0.96rem;
   }
 
   .arc-mobile-controls {
@@ -812,7 +866,8 @@
   .arc-step-btn {
     background: var(--deep-indigo);
     color: var(--text-white);
-    border: 1px solid var(--neon-magenta);
+    border: 1.5px solid var(--neon-magenta);
+    box-shadow: 2px 2px 0px var(--pixel-cyan);
     width: 34px;
     height: 30px;
     font-size: 1.15rem;
@@ -835,41 +890,37 @@
   }
 
   .arc-dot {
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
     padding: 0;
-    border: none;
-    background: rgba(255, 255, 255, 0.28);
-    transform: skewX(-14deg);
+    border: 1px solid rgba(0, 240, 255, 0.4);
+    background: rgba(255, 255, 255, 0.22);
     cursor: pointer;
-    transition: width 0.25s ease, background-color 0.25s ease;
+    transition: width 0.2s steps(2, end), background-color 0.2s steps(2, end);
   }
 
   .arc-dot.is-active {
-    width: 20px;
+    width: 22px;
     background: var(--neon-magenta);
+    border-color: var(--pixel-cyan);
   }
 }
 
 @media (max-width: 480px) {
   .fest-events-viewport {
-    padding: 4.25rem 4vw 3rem;
+    padding: 5rem 4vw 4.5rem;
   }
 
-  .sign-plate {
-    padding: 0.48rem 1.35rem;
+  .pixel-sign-plate {
+    padding: 0.55rem 1.35rem;
   }
 
-  .sign-text {
-    font-size: 0.95rem;
+  .pixel-sign-text {
+    font-size: 0.92rem;
   }
 
   .comet-perspective-wrapper {
     width: 74vw;
     max-width: 265px;
-  }
-
-  .retro-grid-stage {
-    height: 36vh;
   }
 }
