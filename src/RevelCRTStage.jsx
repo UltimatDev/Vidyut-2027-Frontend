@@ -7,31 +7,44 @@ gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
 
 // ============================================================================
-// LAYOUT CONFIG
+// LAYOUT & CORNER TV CONFIG
 // ============================================================================
+export const CORNER_TV_CONFIG = {
+  desktopWidth: "clamp(270px, 28vw, 400px)", // bigger corner TV on desktop
+  mobileWidth: "min(68vw, 240px)",
+  aspectRatio: "4 / 3",
+  holeLeft: 10.5,
+  holeTop: 23.5,
+  holeWidth: 54.5,
+  holeHeight: 45.0,
+  holeRadius: 16,
+  tiltY: 8,
+  tiltX: 2,
+};
+
 export const LINEUP_CARD_DIMENSIONS = {
-  panelWidth: "min(82vw, 900px)",
-  stageHeight: "clamp(320px, 48vh, 450px)",
-  cardWidth: "clamp(215px, 19.5vw, 280px)",
-  mobileCardWidth: "162px",
-  mobileStageHeight: "228px",
-  cardSpreadPercent: 76,
+  panelWidth: "min(58vw, 740px)",
+  stageHeight: "clamp(310px, 46vh, 430px)",
+  cardWidth: "clamp(195px, 17.5vw, 250px)",
+  mobileCardWidth: "152px",
+  mobileStageHeight: "204px",
+  cardSpreadPercent: 72,
   cardDeckScale: 1,
 };
 
 const DAY_ACCENTS = [
-  { main: "#ff2837", abA: "#ff3b6b", abB: "#ff9e2c", glow: "rgba(255, 40, 55, 0.34)" },
-  { main: "#f59e0b", abA: "#fb7185", abB: "#fde047", glow: "rgba(245, 158, 11, 0.3)" },
-  { main: "#f43f5e", abA: "#c084fc", abB: "#fb923c", glow: "rgba(244, 63, 94, 0.3)" },
+  { main: "#22d3ee", edgeA: "#ec4899", edgeB: "#fde047", glow: "rgba(34, 211, 238, 0.28)" },
+  { main: "#f59e0b", edgeA: "#a855f7", edgeB: "#22d3ee", glow: "rgba(245, 158, 11, 0.30)" },
+  { main: "#ec4899", edgeA: "#38bdf8", edgeB: "#facc15", glow: "rgba(236, 72, 153, 0.30)" },
 ];
 // ============================================================================
 
-const STACK_PATTERN = ["o", "o", "f", "o", "o", "o", "f", "o", "o", "o", "o", "o"];
+const STACK_PATTERN = ["o", "o", "f", "o", "o", "o", "f", "o", "o", "o", "o"];
 const STACK_ROWS = STACK_PATTERN.map((style, i, arr) => {
   const t = i / (arr.length - 1);
   return {
     style,
-    height: Math.max(2.2, 8.0 - i * 0.42),
+    height: Math.max(2.4, 8.2 - i * 0.45),
     opacity: 0.08 + (1 - t) * 0.04,
     dir: i % 2 === 0 ? 1 : -1,
     duration: 48 + (i % 4) * 12,
@@ -46,19 +59,19 @@ function PerformerSilhouette({ index }) {
       fill="none"
       aria-hidden="true"
       style={{
-        width: "84%",
-        height: "74%",
+        width: "82%",
+        height: "72%",
         position: "absolute",
         bottom: 0,
-        right: "2%",
-        opacity: 0.42,
+        right: "3%",
+        opacity: 0.36,
         pointerEvents: "none",
       }}
     >
       <defs>
         <linearGradient id={`silGrad-${index}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#260509" />
-          <stop offset="100%" stopColor="#070102" />
+          <stop offset="0%" stopColor="#2e1065" />
+          <stop offset="100%" stopColor="#090414" />
         </linearGradient>
       </defs>
       {index === 0 ? (
@@ -83,31 +96,32 @@ function PerformerSilhouette({ index }) {
 
 export default function RevelCRTStage({
   droneSrc = "/drone_8s_web.mp4",
-  mobileDroneSrc = "/drone_8s_mobile.mp4",
   preloadedDroneUrl = null,
   loopSrc = "/loop_video.mp4",
+  tvFrameSrc = null,
+  revelBgSrc = null,
   lineup = DEFAULT_REVEL_LINEUP,
   focusX = 50,
   focusY = 50,
 }) {
   const sectionRef = useRef(null);
-  const bgVideoSlotRef = useRef(null);
+  const droneLayerRef = useRef(null);
   const droneVideoRef = useRef(null);
   const loopVideoRef = useRef(null);
-  const crtShutterTopRef = useRef(null);
-  const crtShutterBottomRef = useRef(null);
-  const crtBeamRef = useRef(null);
-  const crtStaticRef = useRef(null);
-  const crtScanlinesRef = useRef(null);
+  const cornerTvRef = useRef(null);
+  const tvPowerFlashRef = useRef(null);
   const stageCardsRef = useRef(null);
-  const scrollCueRef = useRef(null);
-
+  const pixelBgLayerRef = useRef(null);
+  const pixelCanvasRef = useRef(null);
+  const ditherWipeRef = useRef(null);
   const stackLayerRef = useRef(null);
   const stackTrackRefs = useRef([]);
-  const glowLayerRef = useRef(null);
-  const glowContainerRef = useRef(null);
+  const scrollCueRef = useRef(null);
+
   const multiplyLayerRef = useRef(null);
   const lettersContainerRef = useRef(null);
+  const glowLayerRef = useRef(null);
+  const glowContainerRef = useRef(null);
   const charRefs = useRef([]);
   const glowCharRefs = useRef([]);
 
@@ -118,17 +132,17 @@ export default function RevelCRTStage({
   const [pulseKey, setPulseKey] = useState(0);
   const [cueLabel, setCueLabel] = useState("SCROLL");
   const [shouldLoadMedia, setShouldLoadMedia] = useState(Boolean(preloadedDroneUrl));
-  const [droneBlobUrl, setDroneBlobUrl] = useState(preloadedDroneUrl);
+  const [droneVideoUrl, setDroneVideoUrl] = useState(preloadedDroneUrl || null);
+  const [isDroneReady, setIsDroneReady] = useState(false);
 
   const accent = DAY_ACCENTS[activeDayIdx % DAY_ACCENTS.length];
   const currentItem = lineup[activeDayIdx] || lineup[0];
-  const resolvedDroneSrc = isMobileViewport && mobileDroneSrc ? mobileDroneSrc : droneSrc;
 
   useEffect(() => {
-    const checkViewport = () => setIsMobileViewport(window.innerWidth <= 768);
-    checkViewport();
-    window.addEventListener("resize", checkViewport, { passive: true });
-    return () => window.removeEventListener("resize", checkViewport);
+    const onResize = () => setIsMobileViewport(window.innerWidth <= 768);
+    onResize();
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
   const selectDay = (nextIdx) => {
@@ -149,16 +163,52 @@ export default function RevelCRTStage({
     });
   }, [activeDayIdx]);
 
-  // 1. Adopt preloaded Blob URL or trigger early IntersectionObserver fetch
+  // Pixelate supplied REVEL side-shot image into a stepped background canvas
+  useEffect(() => {
+    const canvas = pixelCanvasRef.current;
+    if (!canvas || !revelBgSrc) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = revelBgSrc;
+
+    img.onload = () => {
+      if (cancelled) return;
+      const pixelW = isMobileViewport ? 110 : 210;
+      const aspect = img.naturalHeight / (img.naturalWidth || 1);
+      const pixelH = Math.max(60, Math.round(pixelW * aspect));
+
+      canvas.width = pixelW;
+      canvas.height = pixelH;
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, pixelW, pixelH);
+      ctx.drawImage(img, 0, 0, pixelW, pixelH);
+    };
+
+    return () => {
+      cancelled = true;
+    };
+  }, [revelBgSrc, isMobileViewport]);
+
+  // Lazy load media before entering viewport
   useEffect(() => {
     if (preloadedDroneUrl && !isMobileViewport) {
-      setDroneBlobUrl(preloadedDroneUrl);
+      setDroneVideoUrl(preloadedDroneUrl);
       setShouldLoadMedia(true);
       return;
     }
 
     const section = sectionRef.current;
     if (!section || shouldLoadMedia) return;
+
+    if (!("IntersectionObserver" in window)) {
+      setShouldLoadMedia(true);
+      return;
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -174,17 +224,15 @@ export default function RevelCRTStage({
     return () => observer.disconnect();
   }, [preloadedDroneUrl, isMobileViewport, shouldLoadMedia]);
 
-  // 2. Fetch active drone MP4 (desktop or all-keyframe mobile) into memory Blob
+  // Buffer desktop drone video into Blob URL, falling back to direct URL if fetch fails
   useEffect(() => {
-    if ((preloadedDroneUrl && !isMobileViewport) || !shouldLoadMedia || !resolvedDroneSrc) {
-      return;
-    }
+    if (isMobileViewport || preloadedDroneUrl || !shouldLoadMedia || !droneSrc) return;
 
     let active = true;
     let createdUrl = null;
     const controller = new AbortController();
 
-    fetch(resolvedDroneSrc, { signal: controller.signal })
+    fetch(droneSrc, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.blob();
@@ -192,15 +240,14 @@ export default function RevelCRTStage({
       .then((blob) => {
         if (!active) return;
         createdUrl = URL.createObjectURL(blob);
-        setDroneBlobUrl((prev) => {
+        setDroneVideoUrl((prev) => {
           if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
           return createdUrl;
         });
       })
       .catch((err) => {
-        if (err.name !== "AbortError") {
-          console.error("Drone video preload error:", err);
-        }
+        if (!active || err.name === "AbortError") return;
+        setDroneVideoUrl(droneSrc);
       });
 
     return () => {
@@ -208,59 +255,50 @@ export default function RevelCRTStage({
       controller.abort();
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [preloadedDroneUrl, isMobileViewport, shouldLoadMedia, resolvedDroneSrc]);
+  }, [isMobileViewport, preloadedDroneUrl, shouldLoadMedia, droneSrc]);
 
-  // 3. ScrollTrigger Timeline + Navbar Jump Handler
+  // ScrollTrigger timeline: Drone transitions out FIRST -> checkered dither wipe -> TV + Cards appear together
   useEffect(() => {
     const section = sectionRef.current;
-    const bgSlot = bgVideoSlotRef.current;
+    const droneLayer = droneLayerRef.current;
     const droneVideo = droneVideoRef.current;
     const loopVideo = loopVideoRef.current;
-    const shutterTop = crtShutterTopRef.current;
-    const shutterBottom = crtShutterBottomRef.current;
-    const crtBeam = crtBeamRef.current;
-    const crtStatic = crtStaticRef.current;
-    const crtScanlines = crtScanlinesRef.current;
+    const cornerTv = cornerTvRef.current;
+    const powerFlash = tvPowerFlashRef.current;
     const stageCards = stageCardsRef.current;
-    const scrollCue = scrollCueRef.current;
+    const pixelBg = pixelBgLayerRef.current;
+    const ditherWipe = ditherWipeRef.current;
     const stackLayer = stackLayerRef.current;
     const stackTracks = stackTrackRefs.current;
-    const glowLayer = glowLayerRef.current;
-    const glowContainer = glowContainerRef.current;
+    const scrollCue = scrollCueRef.current;
     const multiplyLayer = multiplyLayerRef.current;
     const lettersContainer = lettersContainerRef.current;
+    const glowLayer = glowLayerRef.current;
+    const glowContainer = glowContainerRef.current;
     const chars = charRefs.current;
     const glowChars = glowCharRefs.current;
 
-    if (
-      !section ||
-      !bgSlot ||
-      !droneVideo ||
-      !loopVideo ||
-      !shutterTop ||
-      !shutterBottom ||
-      !crtBeam ||
-      !multiplyLayer ||
-      !glowLayer ||
-      !glowContainer ||
-      !stackLayer ||
-      !droneBlobUrl
-    ) {
+    if (!section || !loopVideo || !cornerTv || !stageCards || !pixelBg || !stackLayer) {
       return;
     }
 
-    // Wider threshold on mobile (~24fps step) prevents seek queue backlog on touch screens
-    const seekThreshold = isMobileViewport ? 0.042 : 0.012;
-
+    const canScrubDrone = Boolean(!isMobileViewport && isDroneReady && droneVideo && droneVideoUrl);
+    const seekThreshold = 0.012;
     let isSeeking = false;
     let targetTime = 0;
     let rafId = null;
     let isInView = false;
-    let isLoopActiveInView = false;
+    let lineupActive = false;
     let activeScrollTrigger = null;
 
+    const hideLineupAndTvImmediately = () => {
+      lineupActive = false;
+      gsap.set([cornerTv, stageCards], { autoAlpha: 0 });
+      if (!loopVideo.paused) loopVideo.pause();
+    };
+
     const syncFrame = () => {
-      if (!isInView) {
+      if (!isInView || !canScrubDrone || !droneVideo) {
         rafId = null;
         return;
       }
@@ -279,18 +317,19 @@ export default function RevelCRTStage({
       isSeeking = false;
     };
 
-    droneVideo.addEventListener("seeked", onSeeked);
+    if (droneVideo) droneVideo.addEventListener("seeked", onSeeked);
 
     const visibilityObserver = new IntersectionObserver(
       (entries) => {
         isInView = entries.some((entry) => entry.isIntersecting);
         if (isInView) {
-          if (!rafId) rafId = requestAnimationFrame(syncFrame);
-          if (isLoopActiveInView && loopVideo && loopVideo.paused) {
+          if (canScrubDrone && !rafId) rafId = requestAnimationFrame(syncFrame);
+          if (lineupActive && loopVideo.paused) {
             loopVideo.play().catch(() => {});
           }
-        } else if (loopVideo && !loopVideo.paused) {
-          loopVideo.pause();
+        } else {
+          if (!loopVideo.paused) loopVideo.pause();
+          gsap.set([cornerTv, stageCards], { autoAlpha: 0 });
         }
       },
       { threshold: 0 }
@@ -300,7 +339,8 @@ export default function RevelCRTStage({
     const scrollToCardsStage = () => {
       if (activeScrollTrigger) {
         const { start, end } = activeScrollTrigger;
-        window.scrollTo({ top: start + (end - start) * 0.68, behavior: "smooth" });
+        const targetProgress = isMobileViewport ? 0.25 : canScrubDrone ? 0.68 : 0.5;
+        window.scrollTo({ top: start + (end - start) * targetProgress, behavior: "smooth" });
       } else if (stageCards) {
         stageCards.scrollIntoView({ behavior: "smooth", block: "center" });
       }
@@ -316,162 +356,77 @@ export default function RevelCRTStage({
     };
     window.addEventListener("hashchange", handleHashJump);
 
+    // Sync TV + loop video strictly with lineup state (only after drone transitions out)
+    const setLineupAndTvState = (active, { flash = false } = {}) => {
+      if (active) {
+        if (!lineupActive) {
+          lineupActive = true;
+          loopVideo.currentTime = 0;
+          loopVideo.play().catch(() => {});
+          gsap.set(loopVideo, { opacity: 1 });
+          if (flash && powerFlash) {
+            gsap.fromTo(
+              powerFlash,
+              { opacity: 0.85, scaleY: 0.15 },
+              { opacity: 0, scaleY: 1, duration: 0.3, ease: "power2.out" }
+            );
+          }
+        } else if (loopVideo.paused) {
+          loopVideo.play().catch(() => {});
+        }
+      } else if (lineupActive) {
+        lineupActive = false;
+        gsap.set(loopVideo, { opacity: 0 });
+        if (!loopVideo.paused) loopVideo.pause();
+      }
+    };
+
     const mm = gsap.matchMedia();
 
-    const buildTimeline = () => {
-      const duration = droneVideo.duration || 8;
-      droneVideo.currentTime = 0.001;
+    mm.add(
+      {
+        isDesktop: "(min-width: 769px)",
+        isMobile: "(max-width: 768px)",
+      },
+      (context) => {
+        const { isMobile } = context.conditions;
 
-      if (isInView && !rafId) {
-        rafId = requestAnimationFrame(syncFrame);
-      }
+        // Mobile path: no drone sequence, scrolls straight into REVEL lineup + TV
+        if (isMobile) {
+          if (droneLayer) gsap.set(droneLayer, { autoAlpha: 0 });
+          if (multiplyLayer) gsap.set(multiplyLayer, { autoAlpha: 0 });
+          if (glowLayer) gsap.set(glowLayer, { autoAlpha: 0 });
+          if (scrollCue) gsap.set(scrollCue, { autoAlpha: 0 });
+          if (ditherWipe) gsap.set(ditherWipe, { autoAlpha: 0 });
 
-      mm.add(
-        {
-          isDesktop: "(min-width: 769px)",
-          isMobile: "(max-width: 768px)",
-        },
-        (context) => {
-          const { isMobile } = context.conditions;
-          const playhead = { time: 0 };
-          let channelState = "drone";
-          let switchTween = null;
-
-          const resetCrtOverlay = () => {
-            gsap.set(crtBeam, { autoAlpha: 0, scaleX: 0, scaleY: 0.25 });
-            gsap.set([shutterTop, shutterBottom], { scaleY: 0 });
-            if (crtStatic) gsap.set(crtStatic, { opacity: 0 });
-          };
-
-          const runCrtChannelSwitch = (toChannel) => {
-            if (channelState === toChannel) {
-              if (toChannel === "loop" && loopVideo.paused) {
-                loopVideo.play().catch(() => {});
-              }
-              return;
-            }
-            channelState = toChannel;
-            isLoopActiveInView = toChannel === "loop";
-
-            if (switchTween) switchTween.kill();
-            resetCrtOverlay();
-
-            if (toChannel === "loop") {
-              loopVideo.currentTime = 0;
-              loopVideo.play().catch(() => {});
-            }
-
-            switchTween = gsap.timeline({
-              onComplete: () => {
-                resetCrtOverlay();
-                if (toChannel === "drone" && !loopVideo.paused) {
-                  loopVideo.pause();
-                }
-              },
-            });
-
-            switchTween
-              .to(crtScanlines, { opacity: 1, duration: 0.14, ease: "power2.out" }, 0)
-              .to([shutterTop, shutterBottom], { scaleY: 1, duration: 0.22, ease: "power3.in" }, 0)
-              .to(
-                crtBeam,
-                { autoAlpha: 1, scaleX: 1, scaleY: 1, duration: 0.12, ease: "power2.out" },
-                0.16
-              )
-              .set(loopVideo, { opacity: toChannel === "loop" ? 1 : 0 }, 0.27)
-              .to(crtBeam, { scaleX: 0.2, duration: 0.1, ease: "power2.in" }, 0.28)
-              .to(
-                crtBeam,
-                { scaleX: 1.05, scaleY: 0.2, autoAlpha: 0, duration: 0.18, ease: "power2.out" },
-                0.37
-              )
-              .to([shutterTop, shutterBottom], { scaleY: 0, duration: 0.24, ease: "power3.out" }, 0.31);
-
-            if (!isMobile && crtStatic) {
-              switchTween
-                .to(crtStatic, { opacity: 0.45, duration: 0.14, ease: "power1.in" }, 0.02)
-                .to(
-                  crtStatic,
-                  { opacity: toChannel === "loop" ? 0.06 : 0, duration: 0.2, ease: "power2.out" },
-                  0.31
-                );
-            }
-          };
-
-          gsap.set(bgSlot, { opacity: 1 });
-          gsap.set(crtScanlines, { opacity: 0 });
+          gsap.set(pixelBg, { autoAlpha: 1, scale: 1 });
+          gsap.set(stackLayer, { autoAlpha: 1, y: 0 });
+          gsap.set([cornerTv, stageCards], { autoAlpha: 0, y: 12 });
           gsap.set(loopVideo, { opacity: 0 });
-          resetCrtOverlay();
-          gsap.set(multiplyLayer, { autoAlpha: 1 });
-          gsap.set(lettersContainer, { scale: 1, transformOrigin: "50% 62%" });
-          gsap.set(glowLayer, { autoAlpha: 1 });
-          gsap.set(glowContainer, { scale: 1, transformOrigin: "50% 62%" });
-          if (scrollCue) gsap.set(scrollCue, { autoAlpha: 0.85, y: 0 });
-
-          gsap.set(stackLayer, { autoAlpha: 0, y: 0 });
-          stackTracks.forEach((track, i) => {
-            if (!track) return;
-            const row = STACK_ROWS[i];
-            if (isMobile && i % 2 === 1) return;
-            gsap.fromTo(
-              track,
-              { xPercent: row.dir === 1 ? 0 : -50 },
-              {
-                xPercent: row.dir === 1 ? -50 : 0,
-                duration: isMobile ? row.duration * 1.25 : row.duration,
-                ease: "none",
-                repeat: -1,
-              }
-            );
-          });
-
-          const yDirections = [-48, 48, -48, 48, -48];
-          chars.forEach((el, index) => {
-            if (el) {
-              gsap.set(el, {
-                y: `${yDirections[index]}vh`,
-                scale: 0.92,
-                opacity: 0,
-              });
-            }
-          });
-          glowChars.forEach((el, index) => {
-            if (el) {
-              gsap.set(el, {
-                y: `${yDirections[index]}vh`,
-                scale: 0.92,
-                opacity: 0,
-              });
-            }
-          });
-
-          // Skip heavy CSS video filter on mobile GPU while scrubbing
-          gsap.set(droneVideo, {
-            filter: isMobile ? "none" : "brightness(2.25) contrast(1.2) saturate(1.25)",
-          });
 
           const tl = gsap.timeline({
             scrollTrigger: {
               trigger: section,
-              start: "top top",
-              end: isMobile ? "+=440%" : "+=550%",
-              pin: true,
-              scrub: isMobile ? 0.8 : 0.65,
-              anticipatePin: 1,
+              start: "top 75%",
+              end: "+=110%",
+              scrub: 0.5,
               invalidateOnRefresh: true,
+              onEnter: () => {
+                setLineupAndTvState(true, { flash: false });
+              },
+              onEnterBack: () => {
+                setLineupAndTvState(true, { flash: false });
+              },
+              onLeave: () => {
+                hideLineupAndTvImmediately();
+              },
+              onLeaveBack: () => {
+                hideLineupAndTvImmediately();
+                setLineupAndTvState(false);
+              },
               onUpdate: (self) => {
-                setCueLabel((prev) => {
-                  const next = self.progress < 0.18 ? "SCROLL" : "KEEP SCROLLING";
-                  return prev === next ? prev : next;
-                });
-
-                if (self.progress >= 0.56 && self.progress <= 0.94) {
-                  runCrtChannelSwitch("loop");
-                } else if (self.progress < 0.52) {
-                  runCrtChannelSwitch("drone");
-                } else if (self.progress > 0.94) {
-                  channelState = "drone";
-                  isLoopActiveInView = false;
+                if (self.isActive) {
+                  setLineupAndTvState(true, { flash: false });
                 }
               },
             },
@@ -479,171 +434,213 @@ export default function RevelCRTStage({
 
           activeScrollTrigger = tl.scrollTrigger;
 
-          // 1. Outlined staggered REVEL assembly
-          chars.forEach((el, index) => {
-            const targets = [el, glowChars[index]].filter(Boolean);
-            if (targets.length) {
-              tl.to(
-                targets,
-                {
-                  y: "0vh",
-                  scale: 1,
-                  opacity: 1,
-                  ease: "power2.out",
-                  duration: 0.65,
-                },
-                index * 0.09
-              );
-            }
-          });
+          tl.to([cornerTv, stageCards], { autoAlpha: 1, y: 0, duration: 0.35, ease: "power2.out" }, 0)
+            .to({}, { duration: 0.65 });
 
-          // 2. Zoom through REVEL into full-bleed drone shot
-          tl.addLabel("zoomThrough");
-          tl.to(
-            lettersContainer,
+          return () => {
+            activeScrollTrigger = null;
+          };
+        }
+
+        // Desktop path: Fly-through -> Drone scrub -> Drone exits BEFORE dither wipe -> TV + Cards appear together
+        const playhead = { time: 0 };
+        const duration = (canScrubDrone && droneVideo?.duration) || 8;
+        const lineupThreshold = canScrubDrone ? 0.58 : 0.36;
+
+        hideLineupAndTvImmediately();
+        gsap.set(cornerTv, { autoAlpha: 0, y: 20, scale: 0.96 });
+        gsap.set(stageCards, { autoAlpha: 0, y: 24 });
+        gsap.set(pixelBg, { autoAlpha: 0, scale: 1.03 });
+        gsap.set(stackLayer, { autoAlpha: 0, y: 0 });
+        gsap.set(loopVideo, { opacity: 0 });
+        if (ditherWipe) gsap.set(ditherWipe, { autoAlpha: 0 });
+        if (droneLayer) gsap.set(droneLayer, { autoAlpha: canScrubDrone ? 1 : 0 });
+        if (scrollCue) gsap.set(scrollCue, { autoAlpha: 0.85, y: 0 });
+
+        if (multiplyLayer && glowLayer && lettersContainer && glowContainer) {
+          gsap.set(multiplyLayer, { autoAlpha: 1 });
+          gsap.set(glowLayer, { autoAlpha: 1 });
+          gsap.set(lettersContainer, { scale: 1, transformOrigin: "50% 62%" });
+          gsap.set(glowContainer, { scale: 1, transformOrigin: "50% 62%" });
+        }
+
+        if (droneVideo && canScrubDrone) {
+          gsap.set(droneVideo, {
+            filter: "brightness(2.2) contrast(1.2) saturate(1.25)",
+          });
+        }
+
+        const yDirections = [-46, 46, -46, 46, -46];
+        chars.forEach((el, idx) => {
+          if (el) gsap.set(el, { y: `${yDirections[idx]}vh`, scale: 0.92, opacity: 0 });
+        });
+        glowChars.forEach((el, idx) => {
+          if (el) gsap.set(el, { y: `${yDirections[idx]}vh`, scale: 0.92, opacity: 0 });
+        });
+
+        stackTracks.forEach((track, i) => {
+          if (!track) return;
+          const row = STACK_ROWS[i];
+          gsap.fromTo(
+            track,
+            { xPercent: row.dir === 1 ? 0 : -50 },
             {
-              scale: isMobile ? 38 : 75,
-              ease: "expo.in",
-              duration: 0.9,
-            },
-            "zoomThrough"
+              xPercent: row.dir === 1 ? -50 : 0,
+              duration: row.duration,
+              ease: "none",
+              repeat: -1,
+            }
           );
-          tl.to(
-            glowContainer,
-            {
-              scale: isMobile ? 38 : 75,
-              ease: "expo.in",
-              duration: 0.9,
+        });
+
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: "top top",
+            end: canScrubDrone ? "+=500%" : "+=290%",
+            pin: true,
+            scrub: 0.6,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            onLeave: () => {
+              hideLineupAndTvImmediately();
             },
-            "zoomThrough"
-          );
-          tl.to(
-            glowLayer,
-            {
-              autoAlpha: 0,
-              duration: 0.35,
-              ease: "power1.out",
+            onLeaveBack: () => {
+              hideLineupAndTvImmediately();
+              setLineupAndTvState(false);
             },
-            "zoomThrough+=0.35"
-          );
-          if (!isMobile) {
+            onUpdate: (self) => {
+              setCueLabel((prev) => {
+                const next = self.progress < 0.16 ? "SCROLL" : "KEEP SCROLLING";
+                return prev === next ? prev : next;
+              });
+
+              const canShowTvAndCards = self.progress >= lineupThreshold && self.isActive;
+              if (canShowTvAndCards) {
+                setLineupAndTvState(true, { flash: !lineupActive });
+              } else {
+                setLineupAndTvState(false);
+                gsap.set([cornerTv, stageCards], { autoAlpha: 0 });
+              }
+            },
+          },
+        });
+
+        activeScrollTrigger = tl.scrollTrigger;
+
+        // 1. Staggered Frontage REVEL assembly
+        chars.forEach((el, index) => {
+          const targets = [el, glowChars[index]].filter(Boolean);
+          if (targets.length) {
             tl.to(
-              droneVideo,
+              targets,
               {
-                filter: "brightness(1) contrast(1) saturate(1)",
-                duration: 0.55,
-                ease: "power1.out",
+                y: "0vh",
+                scale: 1,
+                opacity: 1,
+                ease: "power2.out",
+                duration: 0.6,
               },
-              "zoomThrough+=0.2"
+              index * 0.085
             );
           }
-          tl.to(
-            multiplyLayer,
-            {
-              autoAlpha: 0,
-              duration: 0.35,
-              ease: "power1.out",
-            },
-            "zoomThrough+=0.45"
-          );
+        });
 
-          // 3. Continuous drone scrub in background (desktop + mobile)
+        // 2. Fly-through zoom
+        tl.addLabel("zoomThrough", 0.78);
+        if (lettersContainer && glowContainer && glowLayer && multiplyLayer) {
+          tl.to(lettersContainer, { scale: 75, ease: "expo.in", duration: 0.9 }, "zoomThrough")
+            .to(glowContainer, { scale: 75, ease: "expo.in", duration: 0.9 }, "zoomThrough")
+            .to(glowLayer, { autoAlpha: 0, duration: 0.35, ease: "power1.out" }, "zoomThrough+=0.35")
+            .to(
+              multiplyLayer,
+              { autoAlpha: 0, duration: 0.35, ease: "power1.out" },
+              "zoomThrough+=0.45"
+            );
+        }
+
+        if (droneVideo && canScrubDrone) {
           tl.to(
+            droneVideo,
+            { filter: "brightness(1) contrast(1) saturate(1)", duration: 0.5, ease: "power1.out" },
+            "zoomThrough+=0.2"
+          ).to(
             playhead,
             {
               time: Math.max(0, duration - 0.02),
               ease: "none",
-              duration: 3.1,
+              duration: 2.3,
               onUpdate: () => {
                 targetTime = playhead.time;
               },
             },
             "zoomThrough+=0.15"
           );
-
-          if (scrollCue) {
-            tl.to(
-              scrollCue,
-              {
-                autoAlpha: 0,
-                y: 8,
-                duration: 0.25,
-                ease: "power2.in",
-              },
-              "stageReveal-=0.2"
-            );
-          }
-
-          // 4. Reveal centered carousel & dithered marquee texture
-          tl.addLabel("stageReveal", "zoomThrough+=3.05");
-          tl.to(
-            stackLayer,
-            {
-              autoAlpha: 1,
-              duration: 0.65,
-              ease: "power2.out",
-            },
-            "stageReveal"
-          );
-          tl.fromTo(
-            stageCards,
-            {
-              autoAlpha: 0,
-              y: isMobile ? 18 : 26,
-            },
-            {
-              autoAlpha: 1,
-              y: 0,
-              ease: "power3.out",
-              duration: 0.65,
-            },
-            "stageReveal+=0.08"
-          );
-
-          // 5. Hold docked stage briefly
-          tl.to({}, { duration: 1.15 });
-
-          // 6. Clean outro handoff into next section
-          tl.addLabel("parallaxExit");
-          tl.to(
-            stageCards,
-            {
-              autoAlpha: 0,
-              y: isMobile ? -34 : -48,
-              duration: 0.55,
-              ease: "power2.inOut",
-            },
-            "parallaxExit"
-          );
-          tl.to(
-            stackLayer,
-            {
-              autoAlpha: 0,
-              y: -52,
-              duration: 0.6,
-              ease: "power2.inOut",
-            },
-            "parallaxExit"
-          );
-
-          return () => {
-            if (switchTween) switchTween.kill();
-            activeScrollTrigger = null;
-          };
+          tl.addLabel("droneOutStart", "zoomThrough+=2.4");
+        } else {
+          tl.addLabel("droneOutStart", "zoomThrough+=0.48");
         }
-      );
 
-      ScrollTrigger.refresh();
-    };
+        if (scrollCue) {
+          tl.to(
+            scrollCue,
+            { autoAlpha: 0, y: 8, duration: 0.2, ease: "power2.in" },
+            "droneOutStart-=0.15"
+          );
+        }
 
-    if (droneVideo.readyState >= 2) {
-      buildTimeline();
-    } else {
-      droneVideo.addEventListener("loadeddata", buildTimeline, { once: true });
-    }
+        // 3. Drone transitions OUT completely FIRST before checkered dither wipe & TV + Cards
+        if (droneLayer && canScrubDrone) {
+          tl.to(
+            droneLayer,
+            { autoAlpha: 0, duration: 0.45, ease: "power2.inOut" },
+            "droneOutStart"
+          );
+        }
+
+        tl.addLabel("ditherTransition", droneLayer && canScrubDrone ? "droneOutStart+=0.42" : "droneOutStart");
+
+        if (ditherWipe) {
+          tl.fromTo(
+            ditherWipe,
+            { autoAlpha: 0, scale: 1.06 },
+            { autoAlpha: 0.92, scale: 1, duration: 0.25, ease: "power2.in" },
+            "ditherTransition"
+          ).to(
+            ditherWipe,
+            { autoAlpha: 0, duration: 0.35, ease: "power2.out" },
+            "ditherTransition+=0.25"
+          );
+        }
+
+        tl.addLabel("lineupStart", "ditherTransition+=0.22");
+
+        // 4. TV + Lineup Cards + Pixelated REVEL BG appear together after drone is gone
+        tl.to(pixelBg, { autoAlpha: 1, scale: 1, duration: 0.5, ease: "power2.out" }, "lineupStart")
+          .to(stackLayer, { autoAlpha: 1, duration: 0.55, ease: "power2.out" }, "lineupStart+=0.05")
+          .to(
+            [cornerTv, stageCards],
+            { autoAlpha: 1, y: 0, scale: 1, duration: 0.55, ease: "power3.out" },
+            "lineupStart+=0.1"
+          )
+          .to({}, { duration: 1.35 })
+          .addLabel("stageExit")
+          .to(
+            [stageCards, cornerTv, pixelBg, stackLayer],
+            { autoAlpha: 0, y: -36, duration: 0.5, ease: "power2.inOut" },
+            "stageExit"
+          );
+
+        return () => {
+          activeScrollTrigger = null;
+        };
+      }
+    );
+
+    ScrollTrigger.refresh();
 
     return () => {
-      droneVideo.removeEventListener("seeked", onSeeked);
+      if (droneVideo) droneVideo.removeEventListener("seeked", onSeeked);
       visibilityObserver.disconnect();
       window.removeEventListener("revel:jump-to-cards", scrollToCardsStage);
       window.removeEventListener("hashchange", handleHashJump);
@@ -651,105 +648,84 @@ export default function RevelCRTStage({
       if (rafId) cancelAnimationFrame(rafId);
       mm.revert();
     };
-  }, [isMobileViewport, droneBlobUrl]);
+  }, [isDroneReady, droneVideoUrl, isMobileViewport]);
+
+  const chassisWidthPct = (100 / CORNER_TV_CONFIG.holeWidth) * 100;
+  const chassisHeightPct = (100 / CORNER_TV_CONFIG.holeHeight) * 100;
+  const chassisLeftPct = -(CORNER_TV_CONFIG.holeLeft / CORNER_TV_CONFIG.holeWidth) * 100;
+  const chassisTopPct = -(CORNER_TV_CONFIG.holeTop / CORNER_TV_CONFIG.holeHeight) * 100;
 
   return (
-    <div id="revel-section" className="revel-crt-wrapper">
+    <div id="revel-section" className="revel-pixel-wrapper">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap');
 
-        .revel-crt-wrapper {
+        @font-face {
+          font-family: 'Frontage';
+          src:
+            url('/fonts/Frontage-Bold.woff2') format('woff2'),
+            url('/fonts/Frontage-Regular.woff2') format('woff2'),
+            url('/fonts/Frontage-Bold.otf') format('opentype'),
+            url('/fonts/Frontage-Regular.otf') format('opentype');
+          font-weight: 700;
+          font-style: normal;
+          font-display: swap;
+        }
+
+        .revel-pixel-wrapper {
           position: relative;
           width: 100%;
-          background-color: #030305;
+          background-color: #080514;
           color: #ffffff;
           font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
           -webkit-font-smoothing: antialiased;
         }
 
-        .revel-crt-wrapper *,
-        .revel-crt-wrapper *::before,
-        .revel-crt-wrapper *::after {
+        .revel-pixel-wrapper *,
+        .revel-pixel-wrapper *::before,
+        .revel-pixel-wrapper *::after {
           box-sizing: border-box;
         }
 
-        @keyframes revelStaticAnim {
-          0% { background-position: 0 0; }
-          50% { background-position: -25px 20px; }
-          100% { background-position: 20px -25px; }
-        }
-
-        @keyframes revelHairlinePulse {
-          0%, 100% { opacity: 0.35; transform: scaleY(0.75); }
-          50% { opacity: 0.9; transform: scaleY(1); }
+        @keyframes revelPulseDot {
+          0%, 100% { opacity: 0.45; transform: scaleY(0.75); }
+          50% { opacity: 1; transform: scaleY(1); }
         }
 
         @keyframes revelCardSwitchPulse {
-          0% { transform: scale(0.985); filter: brightness(1.18); }
+          0% { transform: scale(0.985); filter: brightness(1.16); }
           100% { transform: scale(1); filter: brightness(1); }
+        }
+
+        .revel-multiply-layer {
+          position: absolute;
+          inset: 0;
+          z-index: 22;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background-color: #080514;
+          mix-blend-mode: multiply;
+          pointer-events: none;
         }
 
         .revel-ember-backdrop {
           position: absolute;
           inset: 0;
           background:
-            radial-gradient(ellipse 68% 48% at 50% 52%, rgba(190, 24, 34, 0.28) 0%, rgba(120, 12, 20, 0.14) 48%, rgba(3, 3, 5, 0.94) 82%),
-            linear-gradient(180deg, rgba(3, 3, 5, 0.85) 0%, rgba(26, 5, 8, 0.55) 50%, rgba(3, 3, 5, 0.95) 100%);
+            radial-gradient(ellipse 68% 48% at 50% 50%, rgba(168, 85, 247, 0.25) 0%, rgba(15, 10, 36, 0.92) 68%, #080514 100%);
           pointer-events: none;
         }
 
-        .revel-top-seam {
+        .revel-glow-layer {
           position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
-          height: 96px;
-          background: linear-gradient(to bottom, #030305 0%, rgba(3, 3, 5, 0) 100%);
-          z-index: 28;
-          pointer-events: none;
-        }
-
-        .revel-bottom-seam {
-          position: absolute;
-          bottom: 0;
-          left: 0;
-          right: 0;
-          height: 110px;
-          background: linear-gradient(to top, #050505 0%, rgba(5, 5, 5, 0) 100%);
-          z-index: 28;
-          pointer-events: none;
-        }
-
-        .revel-scroll-cue {
-          position: absolute;
-          bottom: 24px;
-          left: 50%;
-          transform: translateX(-50%);
-          z-index: 27;
+          inset: 0;
+          z-index: 23;
           display: flex;
-          flex-direction: column;
           align-items: center;
-          gap: 7px;
+          justify-content: center;
+          filter: drop-shadow(0 0 14px rgba(34, 211, 238, 0.45));
           pointer-events: none;
-          opacity: 0.85;
-        }
-
-        .revel-scroll-cue-text {
-          font-family: 'Oswald', sans-serif;
-          font-size: 0.62rem;
-          font-weight: 600;
-          letter-spacing: 0.28em;
-          text-transform: uppercase;
-          color: rgba(255, 255, 255, 0.68);
-          text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
-        }
-
-        .revel-scroll-cue-line {
-          width: 1px;
-          height: 20px;
-          background: linear-gradient(to bottom, rgba(251, 191, 36, 0.85), rgba(255, 255, 255, 0));
-          transform-origin: top center;
-          animation: revelHairlinePulse 1.9s ease-in-out infinite;
         }
 
         .revel-letters-box {
@@ -759,13 +735,14 @@ export default function RevelCRTStage({
           justify-content: center;
           max-width: 100%;
           padding: 0 12px;
-          gap: clamp(0.4rem, 1.5vw, 1.8rem);
-          font-family: 'Syne', sans-serif;
-          font-weight: 800;
-          font-size: clamp(4.5rem, 18vw, 16rem);
+          gap: clamp(0.25rem, 1vw, 1.15rem);
+          font-family: 'Frontage', 'Syne', sans-serif;
+          font-weight: 700;
+          font-size: clamp(3.2rem, 13.5vw, 13rem);
           text-transform: uppercase;
           line-height: 1;
           user-select: none;
+          will-change: transform;
         }
 
         .revel-portal-char {
@@ -773,20 +750,84 @@ export default function RevelCRTStage({
           color: #ffffff;
         }
 
-        .revel-glow-layer {
-          filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.35));
-        }
-
         .revel-glow-char {
           display: inline-block;
           color: transparent;
-          -webkit-text-stroke: 2px rgba(255, 255, 255, 0.92);
+          -webkit-text-stroke: 2px rgba(34, 211, 238, 0.95);
+        }
+
+        /* Checkered dither transition layer between drone exit and TV + cards entry */
+        .revel-dither-wipe {
+          position: absolute;
+          inset: 0;
+          z-index: 24;
+          pointer-events: none;
+          opacity: 0;
+          visibility: hidden;
+          background-image:
+            conic-gradient(
+              rgba(8, 5, 20, 0.94) 90deg,
+              rgba(34, 211, 238, 0.14) 90deg 180deg,
+              rgba(8, 5, 20, 0.94) 180deg 270deg,
+              rgba(236, 72, 153, 0.14) 270deg
+            );
+          background-size: 12px 12px;
+          will-change: transform, opacity;
+        }
+
+        .revel-pixel-bg {
+          position: absolute;
+          inset: 0;
+          z-index: 12;
+          overflow: hidden;
+          pointer-events: none;
+          background:
+            radial-gradient(ellipse 75% 55% at 50% 48%, rgba(88, 28, 135, 0.36) 0%, rgba(15, 10, 36, 0.88) 75%, #070412 100%);
+        }
+
+        .revel-pixel-canvas {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          image-rendering: pixelated;
+          image-rendering: crisp-edges;
+          opacity: 0.28;
+          mix-blend-mode: screen;
+        }
+
+        .revel-pixel-grid-overlay {
+          position: absolute;
+          inset: 0;
+          background-image:
+            linear-gradient(to right, rgba(34, 211, 238, 0.05) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(236, 72, 153, 0.05) 1px, transparent 1px),
+            repeating-linear-gradient(
+              to bottom,
+              rgba(0, 0, 0, 0.28) 0px,
+              rgba(0, 0, 0, 0.28) 2px,
+              transparent 2px,
+              transparent 4px
+            );
+          background-size: 12px 12px, 12px 12px, 100% 4px;
+        }
+
+        .revel-pixel-vignette {
+          position: absolute;
+          inset: 0;
+          background: radial-gradient(
+            circle at 50% 52%,
+            rgba(8, 5, 20, 0.82) 0%,
+            rgba(8, 5, 20, 0.42) 56%,
+            rgba(5, 3, 14, 0.88) 100%
+          );
         }
 
         .revel-stack-layer {
           position: absolute;
           inset: 0;
-          z-index: 12;
+          z-index: 13;
           display: flex;
           flex-direction: column;
           justify-content: center;
@@ -807,9 +848,9 @@ export default function RevelCRTStage({
           white-space: nowrap;
           font-family: 'Syne', sans-serif;
           font-weight: 800;
-          font-size: clamp(4.5rem, 10.5vh, 8.2rem);
+          font-size: clamp(4rem, 9.5vh, 7.6rem);
           line-height: 1;
-          margin-top: -1.4vh;
+          margin-top: -1.2vh;
           text-transform: uppercase;
           will-change: transform;
         }
@@ -822,127 +863,91 @@ export default function RevelCRTStage({
 
         .revel-stack-track.is-fill {
           color: var(--row-color);
-          text-shadow: 1.5px 0 var(--ab-a), -1.5px 0 var(--ab-b);
+          text-shadow: 1.5px 0 var(--edge-a), -1.5px 0 var(--edge-b);
         }
 
         .revel-stack-track.is-outline {
           color: transparent;
           -webkit-text-stroke: 1.5px var(--row-color);
-          filter: drop-shadow(1px 0 0 var(--ab-a)) drop-shadow(-1px 0 0 var(--ab-b));
+          filter: drop-shadow(1px 0 0 var(--edge-a)) drop-shadow(-1px 0 0 var(--edge-b));
         }
 
-        .revel-marquee-scanlines {
+        .revel-corner-tv {
+          position: relative;
+          flex: 0 0 ${CORNER_TV_CONFIG.desktopWidth};
+          width: ${CORNER_TV_CONFIG.desktopWidth};
+          aspect-ratio: ${CORNER_TV_CONFIG.aspectRatio};
+          margin-left: clamp(20px, 3.5vw, 56px);
+          margin-right: clamp(12px, 2vw, 32px);
+          opacity: 0;
+          visibility: hidden;
+          z-index: 25;
+          pointer-events: none;
+          transform-style: preserve-3d;
+          perspective: 900px;
+          will-change: transform, opacity;
+        }
+
+        .revel-corner-tv-inner {
+          position: relative;
+          width: 100%;
+          height: 100%;
+          transform: rotateY(${CORNER_TV_CONFIG.tiltY}deg) rotateX(${CORNER_TV_CONFIG.tiltX}deg);
+          filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.85));
+        }
+
+        .revel-corner-screen {
+          position: absolute;
+          left: ${CORNER_TV_CONFIG.holeLeft}%;
+          top: ${CORNER_TV_CONFIG.holeTop}%;
+          width: ${CORNER_TV_CONFIG.holeWidth}%;
+          height: ${CORNER_TV_CONFIG.holeHeight}%;
+          border-radius: ${CORNER_TV_CONFIG.holeRadius}px;
+          overflow: hidden;
+          background: #070512;
+          border: 1px solid rgba(34, 211, 238, 0.35);
+          box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.9);
+          z-index: 2;
+        }
+
+        .revel-tv-power-flash {
           position: absolute;
           inset: 0;
-          background-image:
-            radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
-            repeating-linear-gradient(
-              to bottom,
-              rgba(255, 255, 255, 0.035) 0px,
-              rgba(255, 255, 255, 0.035) 1px,
-              transparent 1px,
-              transparent 3px
-            );
-          background-size: 4px 4px, 100% 3px;
-          pointer-events: none;
-        }
-
-        .revel-center-vignette {
-          position: absolute;
-          inset: 0;
-          background: radial-gradient(
-            ellipse 58% 64% at 50% 50%,
-            rgba(3, 3, 5, 0.92) 0%,
-            rgba(3, 3, 5, 0.66) 54%,
-            rgba(3, 3, 5, 0.22) 100%
-          );
-          pointer-events: none;
-        }
-
-        .revel-crt-scanlines {
-          background-image:
-            radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-            repeating-linear-gradient(
-              to bottom,
-              rgba(255, 255, 255, 0.03) 0px,
-              rgba(255, 255, 255, 0.03) 1px,
-              rgba(0, 0, 0, 0.34) 2px,
-              rgba(0, 0, 0, 0.34) 4px
-            );
-          background-size: 3px 3px, 100% 4px;
-        }
-
-        .revel-crt-vignette {
-          box-shadow:
-            inset 0 0 70px rgba(0, 0, 0, 0.92),
-            inset 0 0 24px rgba(251, 191, 36, 0.06);
-          background: radial-gradient(
-            ellipse 80% 72% at 50% 50%,
-            transparent 56%,
-            rgba(0, 0, 0, 0.68) 100%
-          );
-        }
-
-        .revel-crt-static {
-          background-image: repeating-radial-gradient(#fff 0 0.0001%, #000 0 0.0002%);
-          background-size: 180% 180%;
-          animation: revelStaticAnim 0.12s infinite steps(2);
-          mix-blend-mode: screen;
-        }
-
-        .revel-crt-shutter {
-          position: absolute;
-          left: 0;
-          right: 0;
-          height: 50.5%;
-          background: #020203;
-          z-index: 6;
-          pointer-events: none;
-          will-change: transform;
-        }
-
-        .revel-crt-shutter.is-top {
-          top: 0;
-          transform-origin: top center;
-        }
-
-        .revel-crt-shutter.is-bottom {
-          bottom: 0;
-          transform-origin: bottom center;
-        }
-
-        .revel-crt-beam {
-          position: absolute;
-          left: 4%;
-          right: 4%;
-          top: 50%;
-          height: 3px;
-          margin-top: -1.5px;
-          border-radius: 999px;
           background: linear-gradient(
             90deg,
-            rgba(255, 255, 255, 0.05) 0%,
-            rgba(254, 243, 199, 0.95) 20%,
+            transparent 0%,
+            rgba(34, 211, 238, 0.65) 25%,
             #ffffff 50%,
-            rgba(254, 243, 199, 0.95) 80%,
-            rgba(255, 255, 255, 0.05) 100%
+            rgba(236, 72, 153, 0.65) 75%,
+            transparent 100%
           );
-          box-shadow:
-            0 0 14px 2px rgba(255, 255, 255, 0.95),
-            0 0 32px 8px rgba(251, 191, 36, 0.55);
-          z-index: 7;
+          opacity: 0;
+          z-index: 4;
           pointer-events: none;
-          will-change: transform, opacity;
+        }
+
+        .revel-tv-scanline-glass {
+          position: absolute;
+          inset: 0;
+          background: repeating-linear-gradient(
+            to bottom,
+            rgba(255, 255, 255, 0.05) 0px,
+            rgba(255, 255, 255, 0.05) 1px,
+            rgba(0, 0, 0, 0.25) 2px,
+            rgba(0, 0, 0, 0.25) 4px
+          );
+          z-index: 3;
+          pointer-events: none;
         }
 
         .revel-deck-panel {
           position: relative;
+          flex: 1 1 auto;
           width: ${LINEUP_CARD_DIMENSIONS.panelWidth};
           max-width: 94vw;
           margin: 0 auto;
           padding: 12px 0 16px;
           transform: scale(${LINEUP_CARD_DIMENSIONS.cardDeckScale});
-          transform-origin: center center;
           opacity: 0;
           visibility: hidden;
           z-index: 30;
@@ -978,22 +983,22 @@ export default function RevelCRTStage({
           position: absolute;
           width: ${LINEUP_CARD_DIMENSIONS.cardWidth};
           height: 100%;
-          border-radius: 14px;
+          border-radius: 12px;
           overflow: hidden;
           cursor: pointer;
           transition:
-            transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+            transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
             opacity 0.25s ease,
             box-shadow 0.25s ease,
             border-color 0.25s ease;
           background:
-            radial-gradient(circle at 50% 18%, rgba(251, 191, 36, 0.22) 0%, transparent 56%),
-            radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px),
-            linear-gradient(168deg, #b91c1c 0%, #5c0810 56%, #140204 100%);
+            radial-gradient(circle at 50% 18%, rgba(250, 204, 21, 0.2) 0%, transparent 56%),
+            radial-gradient(rgba(34, 211, 238, 0.12) 1px, transparent 1px),
+            linear-gradient(168deg, #3b0764 0%, #1e1b4b 54%, #090614 100%);
           background-size: 100% 100%, 4px 4px, 100% 100%;
-          border: 1px solid rgba(255, 255, 255, 0.16);
+          border: 1.5px solid rgba(34, 211, 238, 0.35);
           box-shadow:
-            inset 0 1px 0 rgba(255, 255, 255, 0.14),
+            4px 4px 0 rgba(236, 72, 153, 0.38),
             0 20px 44px rgba(0, 0, 0, 0.88);
           display: flex;
           flex-direction: column;
@@ -1003,11 +1008,11 @@ export default function RevelCRTStage({
         }
 
         .revel-lineup-card.is-active {
-          border-color: rgba(253, 224, 71, 0.82);
+          border-color: #fde047;
           box-shadow:
-            inset 0 1px 0 rgba(255, 255, 255, 0.26),
-            0 30px 64px rgba(0, 0, 0, 0.96),
-            0 0 36px var(--day-glow, rgba(220, 38, 38, 0.45));
+            5px 5px 0 rgba(236, 72, 153, 0.65),
+            0 28px 60px rgba(0, 0, 0, 0.94),
+            0 0 32px var(--day-glow, rgba(34, 211, 238, 0.3));
         }
 
         .revel-card-top {
@@ -1021,7 +1026,7 @@ export default function RevelCRTStage({
           font-size: 0.78rem;
           font-weight: 700;
           letter-spacing: 0.22em;
-          color: #fde68a;
+          color: #22d3ee;
           text-transform: uppercase;
           margin-bottom: 5px;
         }
@@ -1032,9 +1037,9 @@ export default function RevelCRTStage({
           font-weight: 700;
           line-height: 1.04;
           letter-spacing: 0.04em;
-          color: #fffbeb;
+          color: #fef08a;
           text-transform: uppercase;
-          text-shadow: 0 4px 18px rgba(0, 0, 0, 0.72);
+          text-shadow: 2px 2px 0 rgba(236, 72, 153, 0.55);
         }
 
         .revel-card-bottom {
@@ -1057,8 +1062,7 @@ export default function RevelCRTStage({
           font-family: 'Oswald', sans-serif;
           font-size: clamp(2.1rem, 2.9vw, 2.85rem);
           font-weight: 700;
-          color: #fef3c7;
-          text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+          color: #fffbeb;
         }
 
         .revel-card-date-month {
@@ -1068,7 +1072,7 @@ export default function RevelCRTStage({
           font-size: 0.65rem;
           font-weight: 700;
           letter-spacing: 0.16em;
-          color: rgba(254, 243, 199, 0.9);
+          color: #fde047;
           text-transform: uppercase;
         }
 
@@ -1077,11 +1081,11 @@ export default function RevelCRTStage({
           font-weight: 700;
           letter-spacing: 0.14em;
           text-transform: uppercase;
-          color: #fef3c7;
-          background: rgba(5, 3, 4, 0.72);
-          border: 1px solid rgba(253, 224, 71, 0.34);
+          color: #22d3ee;
+          background: rgba(9, 6, 20, 0.82);
+          border: 1px solid rgba(34, 211, 238, 0.45);
           padding: 5px 10px;
-          border-radius: 999px;
+          border-radius: 4px;
         }
 
         .revel-deck-nav-btn {
@@ -1091,20 +1095,21 @@ export default function RevelCRTStage({
           z-index: 12;
           width: 38px;
           height: 38px;
-          border-radius: 50%;
-          background: rgba(12, 4, 6, 0.88);
-          border: 1px solid rgba(253, 224, 71, 0.4);
-          color: #fef3c7;
+          border-radius: 6px;
+          background: rgba(15, 10, 36, 0.9);
+          border: 1.5px solid #22d3ee;
+          color: #fef08a;
           display: flex;
           align-items: center;
           justify-content: center;
           cursor: pointer;
           font-size: 1.05rem;
-          transition: background 0.2s ease, transform 0.2s ease;
+          box-shadow: 2px 2px 0 rgba(236, 72, 153, 0.5);
+          transition: transform 0.2s ease, background 0.2s ease;
         }
 
         .revel-deck-nav-btn:hover {
-          background: rgba(185, 28, 28, 0.95);
+          background: #3b0764;
           transform: translateY(-50%) scale(1.06);
         }
 
@@ -1114,13 +1119,10 @@ export default function RevelCRTStage({
           justify-content: space-between;
           gap: 14px;
           padding: 6px 8px 6px 14px;
-          border-radius: 999px;
-          background:
-            linear-gradient(90deg, rgba(24, 6, 9, 0.92) 0%, rgba(10, 4, 5, 0.9) 100%);
-          border: 1px solid rgba(253, 224, 71, 0.28);
-          box-shadow:
-            0 12px 30px rgba(0, 0, 0, 0.75),
-            inset 0 1px 0 rgba(255, 255, 255, 0.08);
+          border-radius: 8px;
+          background: rgba(15, 10, 36, 0.9);
+          border: 1.5px solid rgba(34, 211, 238, 0.45);
+          box-shadow: 3px 3px 0 rgba(236, 72, 153, 0.45);
           z-index: 5;
         }
 
@@ -1133,16 +1135,15 @@ export default function RevelCRTStage({
           font-weight: 700;
           letter-spacing: 0.18em;
           text-transform: uppercase;
-          color: #fde68a;
+          color: #fde047;
           white-space: nowrap;
         }
 
         .revel-live-dot {
           width: 7px;
           height: 7px;
-          border-radius: 50%;
-          background: #ff2837;
-          box-shadow: 0 0 10px #ff2837;
+          background: #22d3ee;
+          box-shadow: 0 0 8px #22d3ee;
         }
 
         .revel-day-pills {
@@ -1153,63 +1154,79 @@ export default function RevelCRTStage({
 
         .revel-day-pill {
           padding: 5px 14px;
-          border-radius: 999px;
+          border-radius: 4px;
           font-family: 'Oswald', sans-serif;
           font-size: 0.74rem;
           font-weight: 700;
           letter-spacing: 0.14em;
           text-transform: uppercase;
           cursor: pointer;
-          border: 1px solid transparent;
+          border: 1px solid rgba(34, 211, 238, 0.35);
           background: rgba(255, 255, 255, 0.04);
-          color: #e7e5e4;
+          color: #e0e7ff;
           transition: all 0.2s ease;
         }
 
-        .revel-day-pill:hover {
-          border-color: rgba(253, 224, 71, 0.35);
-          color: #fffbeb;
+        .revel-day-pill.is-active {
+          background: #fde047;
+          color: #140829;
+          border-color: #fde047;
+          box-shadow: 2px 2px 0 #ec4899;
         }
 
-        .revel-day-pill.is-active {
-          background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
-          color: #1c0407;
-          border-color: #fef3c7;
-          box-shadow: 0 0 16px rgba(253, 224, 71, 0.35);
+        .revel-scroll-cue {
+          position: absolute;
+          bottom: 24px;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 27;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 7px;
+          pointer-events: none;
+        }
+
+        .revel-scroll-cue-text {
+          font-family: 'Oswald', sans-serif;
+          font-size: 0.62rem;
+          font-weight: 600;
+          letter-spacing: 0.28em;
+          text-transform: uppercase;
+          color: #fde047;
+        }
+
+        .revel-scroll-cue-line {
+          width: 2px;
+          height: 20px;
+          background: #22d3ee;
+          animation: revelPulseDot 1.6s ease-in-out infinite;
         }
 
         @media (max-width: 768px) {
-          .revel-letters-box {
-            font-size: clamp(2.55rem, 15.2vw, 4.35rem);
-            gap: clamp(0.18rem, 1.1vw, 0.5rem);
-            padding: 0 8px;
-          }
-
-          .revel-glow-char {
-            -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.92);
-          }
-
           .revel-stack-row:nth-child(even) {
             display: none;
           }
 
           .revel-stack-track {
-            font-size: 3.1rem;
+            font-size: 2.85rem;
           }
 
-          .revel-center-vignette {
-            background: radial-gradient(
-              ellipse 92% 74% at 50% 50%,
-              rgba(3, 3, 5, 0.94) 0%,
-              rgba(3, 3, 5, 0.72) 62%,
-              rgba(3, 3, 5, 0.25) 100%
-            );
+          .revel-corner-tv {
+            flex: 0 0 auto;
+            width: ${CORNER_TV_CONFIG.mobileWidth};
+            margin: 0 auto 4px;
+          }
+
+          .revel-corner-tv-inner {
+            transform: none;
           }
 
           .revel-deck-panel {
+            flex: 0 0 auto;
             width: 94vw;
-            padding: 6px 0 10px;
-            gap: 12px;
+            padding: 2px 0 8px;
+            gap: 10px;
           }
 
           .revel-deck-stage {
@@ -1218,8 +1235,7 @@ export default function RevelCRTStage({
 
           .revel-lineup-card {
             width: ${LINEUP_CARD_DIMENSIONS.mobileCardWidth};
-            padding: 12px 12px 14px;
-            border-radius: 12px;
+            padding: 11px 11px 13px;
           }
 
           .revel-lineup-card:not(.is-active) {
@@ -1227,50 +1243,27 @@ export default function RevelCRTStage({
           }
 
           .revel-card-title {
-            font-size: 1.08rem;
+            font-size: 1.05rem;
           }
 
           .revel-card-date-num {
             font-size: 1.5rem;
           }
 
-          .revel-deck-nav-btn {
-            width: 32px;
-            height: 32px;
-            font-size: 0.95rem;
-            left: 2px !important;
-            right: auto;
-          }
-
-          .revel-deck-nav-btn[aria-label="Next day"] {
-            left: auto !important;
-            right: 2px !important;
-          }
-
           .revel-channel-bar {
-            width: auto;
-            max-width: 92vw;
-            justify-content: center;
-            flex-wrap: nowrap;
-            border-radius: 999px;
-            padding: 5px 7px 5px 11px;
+            max-width: 94vw;
+            padding: 5px 7px 5px 10px;
             gap: 8px;
           }
 
           .revel-live-tag {
             font-size: 0.56rem;
             letter-spacing: 0.12em;
-            gap: 5px;
-          }
-
-          .revel-day-pills {
-            gap: 4px;
           }
 
           .revel-day-pill {
             padding: 4px 8px;
             font-size: 0.62rem;
-            letter-spacing: 0.08em;
           }
         }
       `}</style>
@@ -1282,157 +1275,96 @@ export default function RevelCRTStage({
           position: "relative",
           width: "100%",
           minHeight: "100vh",
-          height: "100vh",
+          height: isMobileViewport ? "auto" : "100vh",
           display: "flex",
+          flexDirection: isMobileViewport ? "column" : "row",
           alignItems: "center",
           justifyContent: "center",
-          overflow: "hidden",
-          background: "#030305",
+          paddingTop: isMobileViewport ? "76px" : "0px",
+          paddingBottom: isMobileViewport ? "24px" : "0px",
+          overflow: isMobileViewport ? "visible" : "hidden",
+          background: "#080514",
         }}
       >
-        <div className="revel-top-seam" aria-hidden="true" />
-        <div className="revel-bottom-seam" aria-hidden="true" />
-
-        <div
-          ref={bgVideoSlotRef}
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            overflow: "hidden",
-            backgroundColor: "#000",
-            zIndex: 10,
-          }}
-        >
-          {droneBlobUrl && (
-            <video
-              ref={droneVideoRef}
-              src={droneBlobUrl}
-              muted
-              playsInline
-              preload="auto"
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                objectPosition: `${focusX}% ${focusY}%`,
-                display: "block",
-              }}
-            />
-          )}
-
-          {shouldLoadMedia && loopSrc && (
-            <video
-              ref={loopVideoRef}
-              src={loopSrc}
-              muted
-              loop
-              playsInline
-              preload="auto"
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                opacity: 0,
-                display: "block",
-                zIndex: 2,
-              }}
-            />
-          )}
-
-          {!isMobileViewport && (
-            <div
-              ref={crtStaticRef}
-              className="revel-crt-static"
-              style={{
-                position: "absolute",
-                inset: 0,
-                opacity: 0,
-                zIndex: 4,
-                pointerEvents: "none",
-              }}
-            />
-          )}
-
+        {/* Full-bleed drone background on desktop only */}
+        {!isMobileViewport && (
           <div
-            ref={crtScanlinesRef}
-            className="revel-crt-scanlines revel-crt-vignette"
+            ref={droneLayerRef}
             style={{
               position: "absolute",
               inset: 0,
-              opacity: 0,
-              zIndex: 5,
-              pointerEvents: "none",
-            }}
-          />
-
-          <div ref={crtShutterTopRef} className="revel-crt-shutter is-top" />
-          <div ref={crtShutterBottomRef} className="revel-crt-shutter is-bottom" />
-          <div ref={crtBeamRef} className="revel-crt-beam" />
-
-          <div
-            ref={multiplyLayerRef}
-            style={{
-              position: "absolute",
-              inset: 0,
-              backgroundColor: "#030305",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              mixBlendMode: "multiply",
-              zIndex: 14,
-              pointerEvents: "none",
+              zIndex: 10,
+              overflow: "hidden",
+              background: "#080514",
             }}
           >
-            <div className="revel-ember-backdrop" aria-hidden="true" />
-            <div ref={lettersContainerRef} className="revel-letters-box">
-              {["R", "E", "V", "E", "L"].map((char, i) => (
-                <span
-                  key={i}
-                  ref={(el) => (charRefs.current[i] = el)}
-                  className="revel-portal-char"
-                >
-                  {char}
-                </span>
-              ))}
-            </div>
+            {droneVideoUrl && (
+              <video
+                ref={droneVideoRef}
+                src={droneVideoUrl}
+                muted
+                playsInline
+                preload="auto"
+                onLoadedData={() => setIsDroneReady(true)}
+                onError={() => setIsDroneReady(false)}
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  objectPosition: `${focusX}% ${focusY}%`,
+                }}
+              />
+            )}
           </div>
+        )}
 
-          <div
-            ref={glowLayerRef}
-            className="revel-glow-layer"
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              zIndex: 15,
-              opacity: 1,
-              pointerEvents: "none",
-            }}
-          >
-            <div ref={glowContainerRef} className="revel-letters-box">
-              {["R", "E", "V", "E", "L"].map((char, i) => (
-                <span
-                  key={i}
-                  ref={(el) => (glowCharRefs.current[i] = el)}
-                  className="revel-glow-char"
-                >
-                  {char}
-                </span>
-              ))}
-            </div>
-          </div>
+        {/* Pixelated REVEL side-shot background */}
+        <div ref={pixelBgLayerRef} className="revel-pixel-bg" aria-hidden="true">
+          {revelBgSrc && <canvas ref={pixelCanvasRef} className="revel-pixel-canvas" />}
+          <div className="revel-pixel-grid-overlay" />
+          <div className="revel-pixel-vignette" />
         </div>
 
+        {/* Desktop Frontage fly-through REVEL portal */}
+        {!isMobileViewport && (
+          <>
+            <div ref={multiplyLayerRef} className="revel-multiply-layer" aria-hidden="true">
+              <div className="revel-ember-backdrop" />
+              <div ref={lettersContainerRef} className="revel-letters-box">
+                {["R", "E", "V", "E", "L"].map((char, i) => (
+                  <span
+                    key={i}
+                    ref={(el) => (charRefs.current[i] = el)}
+                    className="revel-portal-char"
+                  >
+                    {char}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div ref={glowLayerRef} className="revel-glow-layer" aria-hidden="true">
+              <div ref={glowContainerRef} className="revel-letters-box">
+                {["R", "E", "V", "E", "L"].map((char, i) => (
+                  <span
+                    key={i}
+                    ref={(el) => (glowCharRefs.current[i] = el)}
+                    className="revel-glow-char"
+                  >
+                    {char}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Checkered dither wipe between drone exit and TV + lineup entry */}
+        <div ref={ditherWipeRef} className="revel-dither-wipe" aria-hidden="true" />
+
+        {/* Integrated REVEL marquee rows */}
         <div ref={stackLayerRef} className="revel-stack-layer" aria-hidden="true">
           {STACK_ROWS.map((row, i) => (
             <div
@@ -1445,8 +1377,8 @@ export default function RevelCRTStage({
                 className={`revel-stack-track ${row.style === "o" ? "is-outline" : "is-fill"}`}
                 style={{
                   "--row-color": accent.main,
-                  "--ab-a": accent.abA,
-                  "--ab-b": accent.abB,
+                  "--edge-a": accent.edgeA,
+                  "--edge-b": accent.edgeB,
                 }}
               >
                 {[0, 1].map((g) => (
@@ -1459,15 +1391,61 @@ export default function RevelCRTStage({
               </div>
             </div>
           ))}
-          <div className="revel-marquee-scanlines" />
-          <div className="revel-center-vignette" />
         </div>
 
-        <div ref={scrollCueRef} className="revel-scroll-cue" aria-hidden="true">
-          <span className="revel-scroll-cue-text">{cueLabel}</span>
-          <span className="revel-scroll-cue-line" />
+        {/* Corner CRT TV with loop_video.mp4 (appears only with the lineup cards after drone exits) */}
+        <div ref={cornerTvRef} className="revel-corner-tv">
+          <div className="revel-corner-tv-inner">
+            <div className="revel-corner-screen">
+              {shouldLoadMedia && loopSrc && (
+                <video
+                  ref={loopVideoRef}
+                  src={loopSrc}
+                  muted
+                  loop
+                  playsInline
+                  preload="auto"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    opacity: 0,
+                  }}
+                />
+              )}
+              <div ref={tvPowerFlashRef} className="revel-tv-power-flash" />
+              <div className="revel-tv-scanline-glass" />
+            </div>
+
+            {tvFrameSrc && (
+              <img
+                src={tvFrameSrc}
+                alt="CRT Television Frame"
+                style={{
+                  position: "absolute",
+                  left: `${chassisLeftPct}%`,
+                  top: `${chassisTopPct}%`,
+                  width: `${chassisWidthPct}%`,
+                  height: `${chassisHeightPct}%`,
+                  objectFit: "fill",
+                  zIndex: 3,
+                  pointerEvents: "none",
+                }}
+              />
+            )}
+          </div>
         </div>
 
+        {!isMobileViewport && (
+          <div ref={scrollCueRef} className="revel-scroll-cue" aria-hidden="true">
+            <span className="revel-scroll-cue-text">{cueLabel}</span>
+            <span className="revel-scroll-cue-line" />
+          </div>
+        )}
+
+        {/* Lineup Deck + Channel Bar */}
         <div ref={stageCardsRef} className="revel-deck-panel">
           <div className="revel-deck-stage">
             <button

@@ -11,9 +11,9 @@ import EventErrorBoundary from './EventErrorBoundary';
 import './EventCatalog.css';
 
 const DAY_GROUPS = [
-  { key: 'DAY 1', heading: 'Day 1 · 22 Jan 2027' },
-  { key: 'DAY 2', heading: 'Day 2 · 23 Jan 2027' },
-  { key: 'DAY 3', heading: 'Day 3 · 24 Jan 2027' },
+  { key: 'DAY 1', heading: 'DAY 1 • 22 JAN 2027' },
+  { key: 'DAY 2', heading: 'DAY 2 • 23 JAN 2027' },
+  { key: 'DAY 3', heading: 'DAY 3 • 24 JAN 2027' },
 ];
 
 export default function EventCatalogPage({ mode = 'competitions' }) {
@@ -51,54 +51,25 @@ export default function EventCatalogPage({ mode = 'competitions' }) {
   };
 
   return (
-    <main className="v-catalog">
-      {/* Full-Viewport Dither + Header Glow + Vignette */}
-      <div className="v-catalog__dither" aria-hidden="true" />
-      <div className="v-catalog__vignette" aria-hidden="true" />
+    <main className="px-catalog">
+      {/* Top Pixel Checkerboard Frieze + Ambient Dithered Canvas */}
+      <div className="px-catalog__frieze" aria-hidden="true" />
+      <div className="px-catalog__checker-bg" aria-hidden="true" />
+      <div className="px-catalog__stars" aria-hidden="true" />
 
-      <div className="v-catalog__wrap">
-        {/* Unified Windows Explorer Frame */}
-        <section
-          className="v-explorer"
-          aria-label="Vidyut 27 Event Directory"
-        >
-          {/* Sleek Dark-Crimson Gradient Window Title Bar */}
-          <header className="v-window-bar">
-            <div className="v-window-bar__left">
-              <span className="v-window-bar__dot" aria-hidden="true" />
-              <h1 className="v-window-bar__title">
-                VIDYUT &apos;27 // EVENT EXPLORER — 22–24 JAN 2027
-              </h1>
-            </div>
+      <div className="px-catalog__wrap">
+        {/* Neon Double-Pill Directory Switcher */}
+        <header className="px-hero">
+          <div className="px-hero__kicker">
+            <span>VIDYUT &apos;27 // 22–24 JAN 2027</span>
+            <span>AMRITA VISHWA VIDYAPEETHAM</span>
+          </div>
 
-            <div className="v-window-controls" aria-hidden="true">
-              <span>_</span>
-              <span>□</span>
-              <span>×</span>
-            </div>
-          </header>
-
-          {/* Accessible Directory Tabs (Competitions / Workshops) */}
           <div
-            className="v-tabs"
+            className="px-dir-tabs"
             role="tablist"
-            aria-label="Event categories"
+            aria-label="Event directories"
           >
-            <button
-              type="button"
-              role="tab"
-              id="tab-competitions"
-              aria-selected={!isWorkshop}
-              aria-controls="panel-events"
-              tabIndex={!isWorkshop ? 0 : -1}
-              className={`v-tab ${!isWorkshop ? 'is-active' : ''}`}
-              onClick={() => navigate('/competitions')}
-              onKeyDown={handleTabKeyDown}
-            >
-              <span>Competitions</span>
-              <span className="v-tab__badge">{compCount}</span>
-            </button>
-
             <button
               type="button"
               role="tab"
@@ -106,16 +77,45 @@ export default function EventCatalogPage({ mode = 'competitions' }) {
               aria-selected={isWorkshop}
               aria-controls="panel-events"
               tabIndex={isWorkshop ? 0 : -1}
-              className={`v-tab ${isWorkshop ? 'is-active' : ''}`}
+              className={`px-dir-tab ${isWorkshop ? 'is-active' : ''}`}
               onClick={() => navigate('/workshops')}
               onKeyDown={handleTabKeyDown}
             >
-              <span>Workshops</span>
-              <span className="v-tab__badge">{wsCount}</span>
+              <span className="px-dir-tab__bars" aria-hidden="true">
+                <i />
+                <i />
+              </span>
+              <span className="px-dir-tab__box">
+                <span>WORKSHOPS</span>
+                <small>{wsCount}</small>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              id="tab-competitions"
+              aria-selected={!isWorkshop}
+              aria-controls="panel-events"
+              tabIndex={!isWorkshop ? 0 : -1}
+              className={`px-dir-tab ${!isWorkshop ? 'is-active' : ''}`}
+              onClick={() => navigate('/competitions')}
+              onKeyDown={handleTabKeyDown}
+            >
+              <span className="px-dir-tab__box">
+                <span>COMPETITIONS</span>
+                <small>{compCount}</small>
+              </span>
+              <span className="px-dir-tab__bars" aria-hidden="true">
+                <i />
+                <i />
+              </span>
             </button>
           </div>
+        </header>
 
-          {/* Search & Filters */}
+        {/* Terminal CLI Search & Filter Deck */}
+        <section className="px-deck" aria-label="Search and filter events">
           <CommandSearchBar
             mode={mode}
             query={filters.query}
@@ -138,30 +138,30 @@ export default function EventCatalogPage({ mode = 'competitions' }) {
             onReset={filters.resetAll}
           />
 
-          {/* Directory Panel */}
+          {/* Event Grid / Schedule View */}
           <div
             id="panel-events"
             role="tabpanel"
             aria-labelledby={
               isWorkshop ? 'tab-workshops' : 'tab-competitions'
             }
-            className="v-explorer__body"
+            className="px-deck__body"
           >
             <EventErrorBoundary>
               {filters.filteredEvents.length === 0 ? (
                 <div className="v-empty">
                   <p className="v-empty__title">
-                    &gt; No {mode} match your current query.
+                    &gt; 0 {mode.toUpperCase()} MATCH YOUR QUERY.
                   </p>
                   <p className="v-empty__sub">
-                    Try clearing a day or category filter, or reset the terminal.
+                    Clear a day or domain filter to restore the full grid.
                   </p>
                   <button
                     type="button"
                     className="v-btn v-btn--primary"
                     onClick={filters.resetAll}
                   >
-                    Clear filters
+                    RESET DIRECTORY
                   </button>
                 </div>
               ) : filters.viewMode === 'schedule' ? (
@@ -183,11 +183,11 @@ export default function EventCatalogPage({ mode = 'competitions' }) {
                           <span>{group.heading}</span>
                           <span className="v-schedule__count">
                             {groupEvents.length}{' '}
-                            {groupEvents.length === 1 ? 'event' : 'events'}
+                            {groupEvents.length === 1 ? 'EVENT' : 'EVENTS'}
                           </span>
                         </h2>
 
-                        <div className="v-grid">
+                        <div className="px-grid">
                           {groupEvents.map((event, idx) => (
                             <EventCard
                               key={event.id}
@@ -211,7 +211,7 @@ export default function EventCatalogPage({ mode = 'competitions' }) {
                   })}
                 </div>
               ) : (
-                <div className="v-grid">
+                <div className="px-grid">
                   {filters.filteredEvents.map((event, idx) => (
                     <EventCard
                       key={event.id}
@@ -230,7 +230,7 @@ export default function EventCatalogPage({ mode = 'competitions' }) {
         </section>
       </div>
 
-      {/* Adaptive Modal (Desktop) / Slide-Up Sheet (Mobile) */}
+      {/* Adaptive Desktop Modal / Mobile Bottom Sheet */}
       <EventDetailSheet
         event={selectedEvent}
         saved={selectedEvent ? isSaved(selectedEvent.id) : false}

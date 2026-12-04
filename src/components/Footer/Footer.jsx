@@ -28,8 +28,6 @@ const SocialIcon = ({ type }) => {
 };
 
 export default function Footer({ config = FOOTER_CONFIG }) {
-  const letters = config.brandTitle.split('');
-
   return (
     <footer className="v27-footer-root">
       <style>{`
@@ -37,7 +35,7 @@ export default function Footer({ config = FOOTER_CONFIG }) {
           width: 100%;
           background-color: #000000;
           color: #ffffff;
-          padding: 4rem 1.5rem 2.5rem;
+          padding: 3.5rem 1.5rem 2.5rem;
           box-sizing: border-box;
           font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
           position: relative;
@@ -47,68 +45,29 @@ export default function Footer({ config = FOOTER_CONFIG }) {
           box-sizing: border-box;
         }
         .v27-footer-inner {
-          max-width: 1280px;
+          max-width: 1360px;
           margin: 0 auto;
           display: flex;
           flex-direction: column;
         }
 
-        /* Deep, Smoothly Shaded Cartoon 3D Frontage Title */
-        .v27-cartoon-title {
+        /* Stretched Full-Bleed Frontage 3D Banner */
+        .v27-hero-banner {
           width: 100%;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-family: 'Frontage', sans-serif;
-          font-weight: 900;
-          text-transform: uppercase;
-          line-height: 0.92;
-          font-size: clamp(2.4rem, 11vw, 9.8rem);
-          margin: 0 0 3.75rem 0;
+          margin-bottom: 3rem;
           user-select: none;
         }
-
-        .v27-cartoon-letter {
-          position: relative;
-          display: inline-block;
-          color: #ffffff;
-          z-index: 2;
-          -webkit-text-stroke: 2px #000000;
-          paint-order: stroke fill;
-          /* Continuous 1px step extrusion with smooth tonal gradient + crisp outer rim */
-          text-shadow:
-            1px 1px 0px #0a0a0a,
-            2px 2px 0px #222222,
-            3px 3px 0px #333333,
-            4px 4px 0px #484848,
-            5px 5px 0px #5e5e5e,
-            6px 6px 0px #757575,
-            7px 7px 0px #8c8c8c,
-            8px 8px 0px #a6a6a6,
-            9px 9px 0px #c2c2c2,
-            10px 10px 0px #ffffff,
-            12px 14px 24px rgba(0, 0, 0, 0.9);
+        .v27-hero-svg {
+          width: 100%;
+          height: clamp(95px, 21vw, 290px);
+          display: block;
+          overflow: visible;
         }
-
-        /* Subtle clean cross-hatch shading across the extruded block */
-        .v27-cartoon-letter::after {
-          content: attr(data-char);
-          position: absolute;
-          left: 7px;
-          top: 7px;
-          z-index: -1;
-          color: transparent;
-          background-image: repeating-linear-gradient(
-            -45deg,
-            rgba(255, 255, 255, 0.85) 0px,
-            rgba(255, 255, 255, 0.85) 1.5px,
-            transparent 1.5px,
-            transparent 4.5px
-          );
-          -webkit-background-clip: text;
-          background-clip: text;
-          -webkit-text-stroke: 1px rgba(255, 255, 255, 0.45);
-          pointer-events: none;
+        .v27-hero-text {
+          font-family: 'Frontage 3D', 'Frontage3D', 'Frontage-3D', 'Frontage', sans-serif;
+          font-weight: 400;
+          fill: #ffffff;
+          text-transform: uppercase;
         }
 
         .v27-main-row {
@@ -206,23 +165,6 @@ export default function Footer({ config = FOOTER_CONFIG }) {
           color: rgba(255, 255, 255, 0.55);
         }
 
-        /* Proportional 5px extrusion on mobile screens */
-        @media (max-width: 639px) {
-          .v27-cartoon-letter {
-            -webkit-text-stroke: 1px #000000;
-            text-shadow:
-              1px 1px 0px #1a1a1a,
-              2px 2px 0px #444444,
-              3px 3px 0px #777777,
-              4px 4px 0px #aaaaaa,
-              5px 5px 0px #ffffff;
-          }
-          .v27-cartoon-letter::after {
-            left: 3.5px;
-            top: 3.5px;
-          }
-        }
-
         @media (min-width: 640px) {
           .v27-nav-grid {
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -232,9 +174,9 @@ export default function Footer({ config = FOOTER_CONFIG }) {
 
         @media (min-width: 860px) {
           .v27-footer-root {
-            padding: 5rem 4rem 2.5rem;
+            padding: 4.5rem 4rem 2.5rem;
           }
-          .v27-cartoon-title {
+          .v27-hero-banner {
             margin-bottom: 4.5rem;
           }
           .v27-main-row {
@@ -252,18 +194,29 @@ export default function Footer({ config = FOOTER_CONFIG }) {
       `}</style>
 
       <div className="v27-footer-inner">
-        {/* Giant VIDYUT Title in Frontage Font with Deep Smooth 3D Shading */}
-        <h2 className="v27-cartoon-title" aria-label={config.brandTitle}>
-          {letters.map((char, idx) => (
-            <span
-              key={idx}
-              className="v27-cartoon-letter"
-              data-char={char}
+        {/* Stretched Full-Width Frontage 3D Wordmark */}
+        <div className="v27-hero-banner">
+          <svg
+            viewBox="0 0 1000 185"
+            preserveAspectRatio="none"
+            className="v27-hero-svg"
+            role="img"
+            aria-label={config.brandTitle}
+            style={{ width: '100%', display: 'block' }}
+          >
+            <text
+              x="500"
+              y="152"
+              textAnchor="middle"
+              textLength="992"
+              lengthAdjust="spacingAndGlyphs"
+              fontSize="165"
+              className="v27-hero-text"
             >
-              {char}
-            </span>
-          ))}
-        </h2>
+              {config.brandTitle}
+            </text>
+          </svg>
+        </div>
 
         {/* Middle Section */}
         <div className="v27-main-row">

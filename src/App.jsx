@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -10,9 +10,11 @@ import { DEFAULT_REVEL_LINEUP } from './revelLineupConfig';
 import { showcaseConfig } from './components/showcaseConfig';
 import Footer from './components/Footer/Footer';
 
+import oldTvFrameImg from './old-tv-frame.webp';
+
 gsap.registerPlugin(ScrollTrigger);
 
-// Code-split heavy below-the-fold sections (Three.js, Gallery, etc.)
+// Code-split heavy below-the-fold sections
 const HighlightsSection = lazy(() => import('./components/HighlightsSection'));
 const RevelCRTStage = lazy(() => import('./RevelCRTStage'));
 const ArcShowcaseSection = lazy(() => import('./components/ArcShowcaseSection'));
@@ -20,6 +22,68 @@ const ElasticGallery = lazy(() => import('./components/gallery/ElasticGallery'))
 const EventCatalogPage = lazy(() =>
   import('./components/events/EventCatalogPage')
 );
+
+// Prevents a single route error from unmounting Navbar, Footer, and the whole app
+class RouteErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <main
+          style={{
+            minHeight: '100vh',
+            background: '#0c061a',
+            color: '#f8fafc',
+            padding: '120px 24px 64px',
+            fontFamily: 'monospace',
+          }}
+        >
+          <div
+            style={{
+              maxWidth: '760px',
+              margin: '0 auto',
+              padding: '24px',
+              background: '#160b2e',
+              border: '1.5px solid #ff2a6d',
+            }}
+          >
+            <h2 style={{ margin: '0 0 12px', color: '#ff2a6d' }}>
+              ROUTE RENDER ERROR
+            </h2>
+            <p style={{ margin: '0 0 16px', color: '#fbbf24' }}>
+              {this.state.error.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => this.setState({ error: null })}
+              style={{
+                padding: '10px 16px',
+                background: '#ff2a6d',
+                color: '#fff',
+                border: '1px solid #00f0ff',
+                cursor: 'pointer',
+                fontFamily: 'monospace',
+                fontWeight: 700,
+              }}
+            >
+              RETRY RENDER
+            </button>
+          </div>
+        </main>
+      );
+    }
+
+    return this.props.children;
+  }
+}
 
 // Mounts a lazy section when the user scrolls within rootMargin of it
 function LazySection({ id, minHeight = '60vh', rootMargin = '700px 0px', children }) {
@@ -49,7 +113,6 @@ function LazySection({ id, minHeight = '60vh', rootMargin = '700px 0px', childre
     return () => observer.disconnect();
   }, [shouldMount, rootMargin]);
 
-  // Recalculate ScrollTrigger positions once a lazy section mounts
   useEffect(() => {
     if (!shouldMount) return;
     const timer = setTimeout(() => ScrollTrigger.refresh(), 200);
@@ -93,7 +156,6 @@ function HomePage({ hasEntered, onHeroReady }) {
       ScrollTrigger.refresh();
     }, 150);
 
-    // Background warm-up after user enters (never delays RitualLoader)
     const isDesktop = window.innerWidth > 768;
     let warmDroneVideo = null;
     let warmLoopVideo = null;
@@ -133,18 +195,17 @@ function HomePage({ hasEntered, onHeroReady }) {
 
       <ThemeSection />
 
-      {/* Solid background wrapper at z-index: 5 so downstream sections cleanly cover fixed backdrop */}
       <div style={{ position: 'relative', zIndex: 5, backgroundColor: '#050505' }}>
         <LazySection id="highlights" minHeight="80vh">
           <HighlightsSection />
         </LazySection>
 
-        {/* Revel CRT Stage: starts loading 1400px before viewport */}
         <LazySection id="revel" minHeight="100vh" rootMargin="1400px 0px">
           <RevelCRTStage
             droneSrc="/drone_8s_web.mp4"
             mobileDroneSrc="/drone_8s_mobile.mp4"
             loopSrc="/loop_video.mp4"
+            tvFrameSrc={oldTvFrameImg}
             lineup={DEFAULT_REVEL_LINEUP}
           />
         </LazySection>
@@ -157,7 +218,6 @@ function HomePage({ hasEntered, onHeroReady }) {
           />
         </LazySection>
 
-        {/* AutoExpo / Gallery anchor */}
         <LazySection id="autoexpo" minHeight="80vh">
           <ElasticGallery />
         </LazySection>
@@ -171,7 +231,7 @@ function BlankPage({ title }) {
     <main
       style={{
         minHeight: '100vh',
-        background: '#080507',
+        background: '#0c061a',
         color: '#fff',
         display: 'grid',
         placeItems: 'center',
@@ -200,7 +260,6 @@ function App() {
     setLoadProgress((prev) => Math.max(prev, 65));
   }, []);
 
-  // Critical path ONLY: eager images + fonts (never blocked by videos)
   useEffect(() => {
     let cancelled = false;
 
@@ -247,7 +306,6 @@ function App() {
     <>
       <ScrollManager />
 
-      {/* RitualLoader unmounts itself after its 650ms exit transition */}
       {showLoader && (
         <RitualLoader
           isSceneReady={allReady}
@@ -258,34 +316,37 @@ function App() {
 
       <Navbar />
 
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <HomePage
-              hasEntered={hasEntered}
-              onHeroReady={handleHeroReady}
-            />
-          }
-        />
-        <Route
-          path="/workshops"
-          element={
-            <Suspense fallback={<div style={{ minHeight: '100vh', background: '#0a0808' }} />}>
-              <EventCatalogPage mode="workshops" />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/competitions"
-          element={
-            <Suspense fallback={<div style={{ minHeight: '100vh', background: '#0a0808' }} />}>
-              <EventCatalogPage mode="competitions" />
-            </Suspense>
-          }
-        />
-        <Route path="/register" element={<BlankPage title="Register" />} />
-      </Routes>
+      <RouteErrorBoundary key={location.pathname}>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <HomePage
+                hasEntered={hasEntered}
+                onHeroReady={handleHeroReady}
+              />
+            }
+          />
+          <Route path="/about" element={<BlankPage title="About" />} />
+          <Route
+            path="/workshops"
+            element={
+              <Suspense fallback={<div style={{ minHeight: '100vh', background: '#0c061a' }} />}>
+                <EventCatalogPage mode="workshops" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/competitions"
+            element={
+              <Suspense fallback={<div style={{ minHeight: '100vh', background: '#0c061a' }} />}>
+                <EventCatalogPage mode="competitions" />
+              </Suspense>
+            }
+          />
+          <Route path="/register" element={<BlankPage title="Register" />} />
+        </Routes>
+      </RouteErrorBoundary>
 
       <Footer />
     </>

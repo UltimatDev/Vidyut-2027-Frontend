@@ -1,4 +1,4 @@
-export const EVENTS_DATA = [
+const RAW_EVENTS = [
   {
     id: 'comp-robowars',
     slug: 'robowars-15kg',
@@ -6,7 +6,7 @@ export const EVENTS_DATA = [
     title: 'ROBOWARS 15KG',
     category: 'ROBOTICS',
     pattern: 'robotics',
-    status: 'OPEN', // 'OPEN' | 'CLOSING_SOON' | 'FULL'
+    status: 'OPEN',
     day: 'DAY 1',
     dateLabel: '22 JAN',
     isoDate: '2027-01-22',
@@ -294,10 +294,38 @@ export const EVENTS_DATA = [
       },
     ],
   },
-].map((event) => ({
-  ...event,
-  _searchIndex: `${event.title} ${event.category} ${event.tagline} ${event.day} ${event.venue} ${event.tag}`.toLowerCase(),
-}));
+];
+
+let compCounter = 0;
+let wsCounter = 0;
+
+export const EVENTS_DATA = RAW_EVENTS.map((event) => {
+  const num =
+    event.type === 'workshop'
+      ? String(++wsCounter).padStart(2, '0')
+      : String(++compCounter).padStart(2, '0');
+
+  const code =
+    event.code || `${event.type === 'workshop' ? '#WS' : '#COMP'}-${num}`;
+  const timeLabel = event.timeLabel || event.time || '10:00 AM';
+
+  return {
+    status: 'OPEN',
+    isoDate: '2027-01-22',
+    startMinutes: 600,
+    endMinutes: 780,
+    deadline: '20 JAN 2027',
+    prizeValue: 0,
+    teamMax: 1,
+    tag: 'VIDYUT 27',
+    highlights: [],
+    rules: [],
+    ...event,
+    code,
+    timeLabel,
+    _searchIndex: `${event.title} ${code} ${event.category} ${event.tagline} ${event.day} ${event.venue}`.toLowerCase(),
+  };
+});
 
 export const getEventsByType = (type) =>
   EVENTS_DATA.filter((item) => item.type === type);

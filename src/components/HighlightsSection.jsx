@@ -16,74 +16,145 @@ const smoothstep = (edge0, edge1, x) => {
   return t * t * (3 - 2 * t);
 };
 
+const SPELLED_NUMBERS = [
+  "ONE",
+  "TWO",
+  "THREE",
+  "FOUR",
+  "FIVE",
+  "SIX",
+  "SEVEN",
+  "EIGHT",
+  "NINE",
+  "TEN",
+];
+
+const getSpelledNumber = (index) =>
+  SPELLED_NUMBERS[index] || String(index + 1).padStart(2, "0");
+
 export default function HighlightsSection({ config = highlightsConfig }) {
   const { instagram = {}, youtube = [] } = config;
 
   const [activeYt, setActiveYt] = useState(0);
-  const [playingYtId, setPlayingYtId] = useState(null);
   const [hdMap, setHdMap] = useState({});
-  const [avatarError, setAvatarError] = useState(false);
 
   const wrapperRef = useRef(null);
+  const activeIframeRef = useRef(null);
   const ytTouchStart = useRef({ x: 0, y: 0 });
 
-  // 1. Native CSS Sticky Pin Choreography (Zero position:fixed hacks, safe with Lenis & all React layouts)
+  // 1. Damped 60fps Scroll Choreography (Smooth Entry -> Pinned Hold -> Clean Fade to #050505)
   useEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
 
     let rafId = null;
-    let lastSig = "";
+    let isTicking = false;
 
-    const updatePinProgress = () => {
+    const current = { enter: 1, release: 0, pin: 0 };
+    const target = { enter: 1, release: 0, pin: 0 };
+
+    const computeTargets = () => {
       const rect = wrapper.getBoundingClientRect();
       const vh = window.innerHeight || 1;
       const pinDistance = Math.max(rect.height - vh, 1);
 
-      // Approach progress: 0 when top is at 92% vh -> 1 when top pins at 0px
-      const enter = smoothstep(vh * 0.92, 0, rect.top);
+      target.enter = smoothstep(vh * 0.95, 0, rect.top);
+      target.pin = clamp(-rect.top / pinDistance, 0, 1);
+      target.release = smoothstep(0.72, 1.0, target.pin);
+    };
 
-      // Pinned travel progress: 0 when pin locks -> 1 when pin releases into next section
-      const pinP = clamp(-rect.top / pinDistance, 0, 1);
+    const applyStyles = () => {
+      const stageOp = (
+        0.35 +
+        0.65 * current.enter -
+        0.75 * current.release
+      ).toFixed(3);
 
-      // Gentle recession during the last 25% of pin travel so the next section enters cleanly
-      const exit = smoothstep(0.75, 1.0, pinP);
+      const stageScale = (
+        0.95 +
+        0.05 * current.enter -
+        0.045 * current.release
+      ).toFixed(4);
 
-      const stageOpacity = (enter * (1 - exit * 0.55)).toFixed(3);
-      const stageScale = (0.93 + 0.07 * enter - 0.04 * exit).toFixed(4);
-      const stageY = ((1 - enter) * 36 - exit * 20).toFixed(1);
-      const headerY = ((1 - enter) * 22).toFixed(1);
-      const pinBarScale = pinP.toFixed(3);
+      const stageY = (
+        (1 - current.enter) * 30 -
+        current.release * 24
+      ).toFixed(2);
 
-      const sig = `${stageOpacity}|${stageScale}|${pinBarScale}`;
-      if (sig === lastSig) return;
-      lastSig = sig;
+      const headOp = (
+        0.45 +
+        0.55 * current.enter -
+        0.8 * current.release
+      ).toFixed(3);
 
-      wrapper.style.setProperty("--hl-enter", enter.toFixed(3));
-      wrapper.style.setProperty("--hl-stage-opacity", stageOpacity);
+      const headY = ((1 - current.enter) * 18 - current.release * 14).toFixed(2);
+
+      // Ambient blurred numeral & glow intensity
+      const glowOp = (
+        0.3 +
+        0.7 * current.enter -
+        0.85 * current.release
+      ).toFixed(3);
+
+      wrapper.style.setProperty("--hl-glow-op", clamp(Number(glowOp), 0, 1).toFixed(3));
+      wrapper.style.setProperty("--hl-head-op", clamp(Number(headOp), 0, 1).toFixed(3));
+      wrapper.style.setProperty("--hl-head-y", `${headY}px`);
+      wrapper.style.setProperty("--hl-stage-op", clamp(Number(stageOp), 0, 1).toFixed(3));
       wrapper.style.setProperty("--hl-stage-scale", stageScale);
       wrapper.style.setProperty("--hl-stage-y", `${stageY}px`);
-      wrapper.style.setProperty("--hl-header-y", `${headerY}px`);
-      wrapper.style.setProperty("--hl-pin-progress", pinBarScale);
+      wrapper.style.setProperty("--hl-pin-progress", current.pin.toFixed(3));
     };
 
-    const onScroll = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(updatePinProgress);
+    const tick = () => {
+      computeTargets();
+
+      const ease = 0.15;
+      current.enter += (target.enter - current.enter) * ease;
+      current.release += (target.release - current.release) * ease;
+      current.pin += (target.pin - current.pin) * 0.2;
+
+      applyStyles();
+
+      const delta =
+        Math.abs(target.enter - current.enter) +
+        Math.abs(target.release - current.release) +
+        Math.abs(target.pin - current.pin);
+
+      if (delta > 0.0008) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        current.enter = target.enter;
+        current.release = target.release;
+        current.pin = target.pin;
+        applyStyles();
+        isTicking = false;
+      }
     };
 
-    updatePinProgress();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
+    const startLoop = () => {
+      if (!isTicking) {
+        isTicking = true;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    computeTargets();
+    current.enter = target.enter;
+    current.release = target.release;
+    current.pin = target.pin;
+    applyStyles();
+
+    window.addEventListener("scroll", startLoop, { passive: true });
+    window.addEventListener("resize", startLoop, { passive: true });
 
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("scroll", startLoop);
+      window.removeEventListener("resize", startLoop);
       if (rafId) cancelAnimationFrame(rafId);
     };
   }, []);
 
-  // 2. Unmount active YouTube iframe when scrolled completely out of view
+  // 2. Pause active YouTube player gracefully via JS API when scrolled out of view
   useEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
@@ -91,17 +162,23 @@ export default function HighlightsSection({ config = highlightsConfig }) {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) {
-          setPlayingYtId(null);
+          const win = activeIframeRef.current?.contentWindow;
+          if (win) {
+            win.postMessage(
+              JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+              "*"
+            );
+          }
         }
       },
-      { threshold: 0.05 }
+      { threshold: 0.1 }
     );
 
     observer.observe(wrapper);
     return () => observer.disconnect();
   }, []);
 
-  // 3. Probe maxresdefault.webp in background while hqdefault.jpg renders instantaneously
+  // 3. Probe maxresdefault.webp in background for side preview cards
   useEffect(() => {
     youtube.forEach((video) => {
       const vidId = getYouTubeId(video.url);
@@ -119,13 +196,11 @@ export default function HighlightsSection({ config = highlightsConfig }) {
 
   const changeYt = (dir) => {
     if (youtube.length <= 1) return;
-    setPlayingYtId(null);
     setActiveYt((prev) => (prev + dir + youtube.length) % youtube.length);
   };
 
   const selectYt = (idx) => {
     if (idx === activeYt) return;
-    setPlayingYtId(null);
     setActiveYt(idx);
   };
 
@@ -134,10 +209,10 @@ export default function HighlightsSection({ config = highlightsConfig }) {
   };
 
   const onYtTouchEnd = (e) => {
-    if (youtube.length <= 1 || playingYtId) return;
+    if (youtube.length <= 1) return;
     const dx = ytTouchStart.current.x - e.changedTouches[0].clientX;
     const dy = Math.abs(ytTouchStart.current.y - e.changedTouches[0].clientY);
-    if (Math.abs(dx) > 42 && Math.abs(dx) > dy) {
+    if (Math.abs(dx) > 45 && Math.abs(dx) > dy) {
       changeYt(dx > 0 ? 1 : -1);
     }
   };
@@ -154,140 +229,92 @@ export default function HighlightsSection({ config = highlightsConfig }) {
   };
 
   const cleanHandle = (instagram.handle || "vidyutmultifest").replace(/^@/, "");
-  const igPosts = instagram.posts || [];
+  const profileHref =
+    instagram.profileUrl || `https://www.instagram.com/${cleanHandle}/`;
+
+  const displayNumeral = String(activeYt + 1).padStart(2, "0");
+  const spelledWord = getSpelledNumber(activeYt);
 
   return (
     <section className="hl-pin-wrapper" id="highlights" ref={wrapperRef}>
       <div className="hl-sticky-stage">
-        {/* Seamless Pitch-Black Top & Bottom Feathering + Soft Ambient Glow */}
+        {/* Atmospheric Motion-Graphics Backdrop: Out-of-Focus Coral/Magenta & Deep Violet Glow */}
         <div className="hl-backdrop" aria-hidden="true">
-          <div className="hl-ambient-glow hl-glow-indigo" />
-          <div className="hl-ambient-glow hl-glow-cyan" />
-          <div className="hl-subtle-grid" />
-          <div className="hl-edge-fade-top" />
-          <div className="hl-edge-fade-bottom" />
+          <div className="hl-orb hl-orb-coral" />
+          <div className="hl-orb hl-orb-violet" />
+
+          {/* Oversized Heavily Blurred Background Numeral */}
+          <div className="hl-blurred-numeral" key={displayNumeral}>
+            {displayNumeral}
+          </div>
+
+          <div className="hl-edge-vignette" />
         </div>
 
         {/* Main Content Container */}
         <div className="hl-container">
-          {/* Clean Centered Header */}
+          {/* Minimalist Editorial Header with Wide-Tracked Spelled-Out Contrast Label */}
           <header className="hl-header">
-            <span className="hl-kicker">ARCHIVE // VIDYUT REWIND</span>
-            <h2 className="hl-title">HIGHLIGHTS</h2>
+            <div className="hl-header-left">
+              <span className="hl-eyebrow">ARCHIVE &nbsp;/&nbsp; VIDYUT &apos;27</span>
+              <h2 className="hl-title">HIGHLIGHTS</h2>
+            </div>
+
+            {youtube.length > 0 && (
+              <div className="hl-editorial-counter" aria-hidden="true">
+                <span className="hl-counter-rule" />
+                <span className="hl-spelled-word">{spelledWord}</span>
+                <span className="hl-counter-fraction">
+                  {displayNumeral} / {String(youtube.length).padStart(2, "0")}
+                </span>
+              </div>
+            )}
           </header>
 
-          {/* Two-Column Showcase */}
+          {/* Two-Column Modern Glass Stage */}
           <div className="hl-split-grid">
-            {/* COLUMN A: SLEEK DARK-GLASS INSTAGRAM CREATOR CARD */}
+            {/* COLUMN A: SLEEK DARK-GLASS INSTAGRAM PROFILE EMBED */}
             <aside className="hl-ig-card">
-              <div className="hl-ig-header">
+              <div className="hl-ig-top">
+                <div className="hl-ig-brand">
+                  <span className="hl-ig-dot" />
+                  <span className="hl-ig-handle">@{cleanHandle}</span>
+                </div>
                 <a
-                  href={instagram.profileUrl}
+                  href={profileHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hl-ig-identity"
+                  className="hl-ig-follow"
                 >
-                  <div className="hl-ig-ring">
-                    {instagram.avatarUrl && !avatarError ? (
-                      <img
-                        src={instagram.avatarUrl}
-                        alt={cleanHandle}
-                        className="hl-ig-avatar"
-                        onError={() => setAvatarError(true)}
-                      />
-                    ) : (
-                      <div className="hl-ig-crest" aria-hidden="true">
-                        <svg viewBox="0 0 32 32" width="20" height="20" fill="none">
-                          <path
-                            d="M6 6L13.5 26L16 18L18.5 26L26 6H21.5L16 20.5L10.5 6H6Z"
-                            fill="url(#hlCrestGrad)"
-                          />
-                          <defs>
-                            <linearGradient id="hlCrestGrad" x1="6" y1="6" x2="26" y2="26">
-                              <stop stopColor="#F8FAFC" />
-                              <stop offset="1" stopColor="#818CF8" />
-                            </linearGradient>
-                          </defs>
-                        </svg>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="hl-ig-meta">
-                    <div className="hl-ig-handle-row">
-                      <span className="hl-ig-handle">@{cleanHandle}</span>
-                      <span className="hl-ig-verified" aria-hidden="true">✓</span>
-                    </div>
-                    <span className="hl-ig-stats">
-                      <strong>{instagram.followers || "8.2K"}</strong> followers ·{" "}
-                      <strong>{instagram.postsCount || "997"}</strong> posts
-                    </span>
-                  </div>
-                </a>
-
-                <a
-                  href={instagram.profileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hl-ig-follow-btn"
-                >
-                  Follow ↗
+                  FOLLOW ↗
                 </a>
               </div>
 
-              {(instagram.displayName || instagram.bio) && (
-                <div className="hl-ig-bio-wrap">
-                  {instagram.displayName && (
-                    <div className="hl-ig-display-name">{instagram.displayName}</div>
-                  )}
-                  {instagram.bio && <p className="hl-ig-bio">{instagram.bio}</p>}
-                </div>
-              )}
+              <div className="hl-ig-frame-crop">
+                <iframe
+                  className="hl-ig-iframe"
+                  src={`https://www.instagram.com/${cleanHandle}/embed/`}
+                  title={`@${cleanHandle} Instagram Profile`}
+                  loading="lazy"
+                  scrolling="no"
+                  allowTransparency="true"
+                />
+              </div>
 
-              {igPosts.length > 0 && (
-                <div className="hl-ig-grid">
-                  {igPosts.map((post, idx) => (
-                    <a
-                      key={post.id || idx}
-                      href={post.url || instagram.profileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hl-ig-tile"
-                    >
-                      {post.image ? (
-                        <img
-                          src={post.image}
-                          alt={post.label || "Instagram Highlight"}
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className={`hl-ig-tile-art hl-shade-${idx % 3}`}>
-                          <span className="hl-ig-tile-index">0{idx + 1}</span>
-                          <span className="hl-ig-tile-label">{post.label}</span>
-                        </div>
-                      )}
-                      {post.isReel && (
-                        <span className="hl-ig-reel-badge" aria-hidden="true">
-                          ▶
-                        </span>
-                      )}
-                    </a>
-                  ))}
-                </div>
-              )}
-
-              <a
-                href={instagram.profileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hl-ig-footer-btn"
-              >
-                <span>Explore Official Instagram</span>
-                <span>↗</span>
-              </a>
+              <div className="hl-ig-bottom">
+                <a
+                  href={profileHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hl-ig-link"
+                >
+                  <span>OPEN INSTAGRAM PROFILE</span>
+                  <span aria-hidden="true">↗</span>
+                </a>
+              </div>
             </aside>
 
-            {/* COLUMN B: CINEMATIC YOUTUBE LITE FACADE CAROUSEL */}
+            {/* COLUMN B: NATIVE YOUTUBE PLAYER CAROUSEL (NO CUSTOM PLAY OVERLAYS) */}
             {youtube.length > 0 && (
               <div
                 className="hl-yt-col"
@@ -295,14 +322,22 @@ export default function HighlightsSection({ config = highlightsConfig }) {
                 onTouchEnd={onYtTouchEnd}
               >
                 <div className="hl-yt-stage">
+                  {/* External Left Navigation Button (Zero overlap with YouTube player UI) */}
                   <button
                     type="button"
-                    className="hl-arrow-btn hl-desktop-arrow hl-prev"
+                    className="hl-nav-btn hl-desktop-nav hl-prev"
                     onClick={() => changeYt(-1)}
                     disabled={youtube.length <= 1}
                     aria-label="Previous Video"
                   >
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                    >
                       <polyline points="15 18 9 12 15 6" />
                     </svg>
                   </button>
@@ -313,7 +348,6 @@ export default function HighlightsSection({ config = highlightsConfig }) {
                       const stateClass = getYtCardState(idx);
                       const isCenter = idx === activeYt;
                       const cardKey = video.id || `${vidId}-${idx}`;
-                      const isIframeActive = isCenter && playingYtId === cardKey;
 
                       const posterSrc =
                         video.thumbnail ||
@@ -331,68 +365,30 @@ export default function HighlightsSection({ config = highlightsConfig }) {
                             if (!isCenter) selectYt(idx);
                           }}
                         >
-                          {isIframeActive && vidId ? (
+                          {isCenter && vidId ? (
                             <iframe
+                              ref={activeIframeRef}
                               className="hl-yt-iframe"
-                              src={`https://www.youtube.com/embed/${vidId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
+                              src={`https://www.youtube.com/embed/${vidId}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1`}
                               title={video.title || `Highlight Video ${idx + 1}`}
                               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                               allowFullScreen
                             />
                           ) : (
-                            <div className="hl-yt-facade">
-                              {video.previewVideo && isCenter ? (
-                                <video
-                                  className="hl-yt-preview-mp4"
-                                  src={video.previewVideo}
-                                  poster={posterSrc}
-                                  autoPlay
-                                  muted
-                                  loop
-                                  playsInline
-                                />
-                              ) : posterSrc ? (
+                            <div className="hl-yt-preview">
+                              {posterSrc ? (
                                 <img
                                   src={posterSrc}
-                                  alt={video.title || `Video Highlight ${idx + 1}`}
-                                  loading="eager"
-                                  decoding="async"
+                                  alt={video.title || `Highlight Preview ${idx + 1}`}
+                                  loading="lazy"
                                   draggable="false"
                                 />
                               ) : (
                                 <div className="hl-fallback">
-                                  Invalid YouTube URL
+                                  INVALID YOUTUBE URL
                                 </div>
                               )}
-
-                              <div className="hl-facade-scrim" />
-
-                              {isCenter && (
-                                <span className="hl-card-tag">
-                                  {video.tag || `0${idx + 1} / 0${youtube.length}`}
-                                </span>
-                              )}
-
-                              {isCenter && vidId && (
-                                <button
-                                  type="button"
-                                  className="hl-play-trigger"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setPlayingYtId(cardKey);
-                                  }}
-                                  aria-label={`Play ${video.title || `Video ${idx + 1}`}`}
-                                >
-                                  <span className="hl-play-icon">▶</span>
-                                  <span>WATCH HIGHLIGHT</span>
-                                </button>
-                              )}
-
-                              {isCenter && video.title && (
-                                <div className="hl-card-caption">
-                                  {video.title}
-                                </div>
-                              )}
+                              <div className="hl-preview-tint" />
                             </div>
                           )}
                         </div>
@@ -400,39 +396,54 @@ export default function HighlightsSection({ config = highlightsConfig }) {
                     })}
                   </div>
 
+                  {/* External Right Navigation Button */}
                   <button
                     type="button"
-                    className="hl-arrow-btn hl-desktop-arrow hl-next"
+                    className="hl-nav-btn hl-desktop-nav hl-next"
                     onClick={() => changeYt(1)}
                     disabled={youtube.length <= 1}
                     aria-label="Next Video"
                   >
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                    >
                       <polyline points="9 18 15 12 9 6" />
                     </svg>
                   </button>
                 </div>
 
-                {/* External Controls Bar (Zero overlap with YouTube player controls) */}
+                {/* Minimalist Editorial Control Bar Below Player */}
                 {youtube.length > 1 && (
-                  <div className="hl-yt-controls-bar">
+                  <div className="hl-yt-controls">
                     <button
                       type="button"
-                      className="hl-arrow-btn hl-mobile-arrow"
+                      className="hl-nav-btn hl-mobile-nav"
                       onClick={() => changeYt(-1)}
                       aria-label="Previous Video"
                     >
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2">
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="16"
+                        height="16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                      >
                         <polyline points="15 18 9 12 15 6" />
                       </svg>
                     </button>
 
-                    <div className="hl-yt-dots">
+                    <div className="hl-yt-indicators">
                       {youtube.map((v, idx) => (
                         <button
                           key={v.id || idx}
                           type="button"
-                          className={`hl-yt-dot ${idx === activeYt ? "active" : ""}`}
+                          className={`hl-yt-pill ${idx === activeYt ? "active" : ""}`}
                           onClick={() => selectYt(idx)}
                           aria-label={`Select Video ${idx + 1}`}
                         />
@@ -441,11 +452,18 @@ export default function HighlightsSection({ config = highlightsConfig }) {
 
                     <button
                       type="button"
-                      className="hl-arrow-btn hl-mobile-arrow"
+                      className="hl-nav-btn hl-mobile-nav"
                       onClick={() => changeYt(1)}
                       aria-label="Next Video"
                     >
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2">
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="16"
+                        height="16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                      >
                         <polyline points="9 18 15 12 9 6" />
                       </svg>
                     </button>
@@ -455,10 +473,11 @@ export default function HighlightsSection({ config = highlightsConfig }) {
             )}
           </div>
 
-          {/* Subtle Bottom Pin Progress Indicator */}
-          <div className="hl-pin-meter" aria-hidden="true">
-            <div className="hl-pin-meter-track">
-              <div className="hl-pin-meter-fill" />
+          {/* Hairline Scroll Progress Bar */}
+          <div className="hl-progress-wrap" aria-hidden="true">
+            <span className="hl-progress-label">SCROLL</span>
+            <div className="hl-progress-track">
+              <div className="hl-progress-fill" />
             </div>
           </div>
         </div>
